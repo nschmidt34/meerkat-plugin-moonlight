@@ -1,0 +1,25 @@
+<UserControl x:Class="Meerkat.Plugins.Moonlight.Views.MoonlightHeaderView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontSize="11">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Classes="refresh"
+                    Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE72C;"
+                    ToolTip.Tip="Look for hosts and check the pairing again"
+                    Command="{Binding RefreshCommand}" />
+            <Button Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE713;"
+                    ToolTip.Tip="Moonlight settings"
+                    Command="{Binding OpenSettingsCommand}" />
+        </StackPanel>
+        <DockPanel VerticalAlignment="Center">
+            <TextBlock DockPanel.Dock="Left" Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="Moonlight" />
+            <TextBlock Classes="summary"
+                       Theme="{DynamicResource Overlay.Hint}"
+                       TextTrimming="CharacterEllipsis"
+                       Text="{Binding Summary, StringFormat=' · {0}'}" />
+        </DockPanel>
+    </DockPanel>
+</UserControl>

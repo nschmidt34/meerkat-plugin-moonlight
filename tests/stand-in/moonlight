@@ -1,0 +1,116 @@
+#!/usr/bin/python3
+# Stand-in for Moonlight, for XServerTests and for trying the plugin on a virtual X server: no network and no
+# stream. As far as windows go it behaves as the real one was seen to: first a window "Moonlight", then the
+# picture in "TOWER - Moonlight", which after being shown again moves itself back to an old place, as SDL
+# does. The app "Busy" stops at the first window with a message, as a host that already streams makes it.
+# Needs python3-xlib. What it is told and what reaches it is written to $STAND_IN_LOG.
+import os, sys, time, select, signal
+from Xlib import X, display, Xatom
+
+LOG = os.environ.get("STAND_IN_LOG", os.devnull)
+def log(*parts):
+    with open(LOG, "a") as f:
+        print("%.2f" % time.time(), os.getpid(), *parts, file=f, flush=True)
+
+args = sys.argv[1:]
+if args[:1] == ["list"]:
+    print("Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL")
+    for i, name in enumerate(["Desktop", "Steam Big Picture", "Busy"]):
+        print("\"%s\",%d,false,false,false,false,\"file:/tmp/a.png\"" % (name, i + 1))
+    sys.exit(0)
+if args[:1] != ["stream"]:
+    sys.exit(2)
+
+log("args", args)
+log("env", {k: os.environ.get(k) for k in ("SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER", "QT_QPA_PLATFORM", "WAYLAND_DISPLAY")})
+size = (1280, 720)
+if "--resolution" in args:
+    size = tuple(int(v) for v in args[args.index("--resolution") + 1].split("x"))
+d = display.Display()
+screen = d.screen()
+root = screen.root
+atom = d.intern_atom
+delete = atom("WM_DELETE_WINDOW")
+
+def window(title, w, h, x, y, colour):
+    win = root.create_window(x, y, w, h, 0, screen.root_depth, background_pixel=colour,
+        event_mask=X.ExposureMask | X.StructureNotifyMask | X.KeyPressMask | X.ButtonPressMask | X.ButtonReleaseMask | X.PointerMotionMask | X.FocusChangeMask)
+    win.set_wm_name(title)
+    win.change_property(atom("_NET_WM_NAME"), atom("UTF8_STRING"), 8, title.encode())
+    win.set_wm_class("moonlight", "Moonlight")
+    win.change_property(atom("_NET_WM_PID"), Xatom.CARDINAL, 32, [os.getpid()])
+    win.set_wm_protocols([delete])
+    return win
+
+def colour(r, g, b):
+    return screen.default_colormap.alloc_color(r * 257, g * 257, b * 257).pixel
+
+stop = []
+signal.signal(signal.SIGTERM, lambda *a: (log("SIGTERM"), stop.append(143)))
+app = args[2]
+qt = window("Moonlight", 460, 160, 80, 80, colour(60, 60, 60))
+qt.map()
+white = qt.create_gc(foreground=colour(255, 255, 255), background=colour(60, 60, 60))
+d.sync()
+picture = None
+due = time.time() + 1.5
+maps = 0
+snap_at = None
+drawn = None
+
+def draw():
+    g = picture.get_geometry()
+    w, h = g.width, g.height
+    gc = picture.create_gc(foreground=colour(34, 52, 88))
+    picture.fill_rectangle(gc, 0, 0, w, h)
+    gc.change(foreground=colour(70, 100, 150))
+    for x in range(0, w, 40):
+        picture.line(gc, x, 0, x, h)
+    for y in range(0, h, 40):
+        picture.line(gc, 0, y, w, y)
+    gc.change(foreground=colour(255, 200, 60), line_width=3)
+    side = min(w, h) // 2
+    picture.arc(gc, (w - side) // 2, (h - side) // 2, side, side, 0, 360 * 64)
+    gc.change(foreground=colour(80, 230, 120), line_width=2)
+    picture.rectangle(gc, 1, 1, w - 3, h - 3)
+    gc.change(foreground=colour(255, 255, 255), background=colour(34, 52, 88))
+    picture.image_text(gc, 12, 20, ("STAND-IN for the stream of %s  %dx%d" % (app, w, h)).encode())
+    d.flush()
+
+while not stop:
+    if picture is None and app == "Busy":
+        qt.image_text(white, 16, 60, b"Stand-in for Moonlight:")
+        qt.image_text(white, 16, 84, b"error 503: the host is already streaming")
+    elif picture is None and time.time() >= due:
+        picture = window("TOWER - Moonlight", size[0], size[1], 128, 72, colour(34, 52, 88))
+        picture.map()
+        qt.unmap()
+        log("picture", hex(picture.id))
+    if snap_at and time.time() >= snap_at:
+        snap_at = None
+        picture.configure(x=128, y=72, width=size[0], height=size[1])
+        log("snapped back")
+    while d.pending_events():
+        e = d.next_event()
+        if e.type == X.ClientMessage and e.data[1][0] == delete:
+            log("close asked")
+            stop.append(0)
+        elif picture is not None and getattr(e, "window", None) == picture:
+            if e.type == X.MapNotify:
+                maps += 1
+                if maps > 1:
+                    snap_at = time.time() + 0.15
+            elif e.type in (X.Expose, X.ConfigureNotify):
+                draw()
+            elif e.type == X.KeyPress:
+                log("key", d.keycode_to_keysym(e.detail, 0))
+            elif e.type == X.ButtonPress:
+                log("button", e.detail, e.event_x, e.event_y)
+            elif e.type == X.MotionNotify:
+                log("motion", e.event_x, e.event_y)
+            elif e.type in (X.FocusIn, X.FocusOut):
+                log("focus in" if e.type == X.FocusIn else "focus out", "detail", e.detail, "mode", e.mode)
+    d.flush()
+    select.select([d.fileno()], [], [], 0.05)
+log("exit", stop[0])
+sys.exit(stop[0])

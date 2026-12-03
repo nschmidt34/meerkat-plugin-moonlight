@@ -1,0 +1,88 @@
+<UserControl x:Class="Meerkat.Plugins.Moonlight.Views.PictureView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Plugins.Moonlight.Views">
+    <!--
+        A window of another program lies above everything Avalonia draws in the same place, so nothing may be
+        put over the picture: buttons and questions go above it, the hint below.
+    -->
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Classes="popOut"
+                        Content="Pop out"
+                        ToolTip.Tip="Show the stream in a window of its own"
+                        IsVisible="{Binding CanPopOut}"
+                        Command="{Binding PopOutCommand}" />
+                <Button Classes="popIn"
+                        Content="Back into the tab"
+                        IsVisible="{Binding CanPopIn}"
+                        Command="{Binding PopInCommand}" />
+                <Button Classes="disconnect"
+                        Content="Disconnect"
+                        ToolTip.Tip="End the stream"
+                        Margin="8,0,0,0"
+                        IsEnabled="{Binding CanDisconnect}"
+                        Command="{Binding DisconnectCommand}" />
+            </StackPanel>
+            <TextBlock Classes="pictureTitle" Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <Border DockPanel.Dock="Top"
+                Classes="disconnectQuestion"
+                Background="{DynamicResource Overlay.SurfaceRaised}"
+                BorderBrush="{DynamicResource Overlay.Accent}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12,8"
+                Margin="0,0,0,6"
+                IsVisible="{Binding IsAskingDisconnect}">
+            <StackPanel>
+                <TextBlock Classes="disconnectText" Text="{Binding Question}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Classes="confirmDisconnect"
+                            Theme="{DynamicResource Overlay.PrimaryButton}"
+                            Content="Disconnect and quit app"
+                            Command="{Binding ConfirmDisconnectCommand}" />
+                    <Button Classes="cancelDisconnect" Content="Cancel" Margin="8,0,0,0" Command="{Binding CancelDisconnectCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Bottom"
+                   Classes="keyHint"
+                   Theme="{DynamicResource Overlay.Hint}"
+                   FontSize="11"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap"
+                   Text="Keys reach the stream while the pointer is over the picture. Ctrl+Alt+Shift+Q ends it."
+                   IsVisible="{Binding IsInside}" />
+
+        <TextBlock DockPanel.Dock="Top"
+                   Classes="ownWindow"
+                   Text="{Binding Message}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Overlay.TextMuted}"
+                   Classes.problem="{Binding IsProblem}"
+                   IsVisible="{Binding !HasArea}" />
+
+        <views:AspectPanel x:Name="Area" AspectRatio="{Binding AspectRatio}" IsVisible="{Binding HasArea}" VerticalAlignment="Top">
+            <Border Background="Black">
+                <TextBlock Classes="pictureMessage"
+                           Text="{Binding Message}"
+                           Foreground="#D0D0D0"
+                           Classes.problem="{Binding IsProblem}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="16"
+                           VerticalAlignment="Center" />
+            </Border>
+        </views:AspectPanel>
+    </DockPanel>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.problem">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Warning}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

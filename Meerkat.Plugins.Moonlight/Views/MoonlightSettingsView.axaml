@@ -1,0 +1,165 @@
+<UserControl x:Class="Meerkat.Plugins.Moonlight.Views.MoonlightSettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Meerkat.Plugins.Moonlight.Settings"
+             x:Name="Root">
+    <UserControl.Resources>
+        <!-- One setting chosen from a list, with a box below for a value of one's own. -->
+        <DataTemplate x:Key="Choice" DataType="settings:ChoiceViewModel">
+            <StackPanel>
+                <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" />
+                <TextBox Classes="custom" Text="{Binding Text}" Margin="0,4,0,0" IsVisible="{Binding IsCustom}" />
+                <TextBlock Text="Moonlight does not take this value; it is not saved."
+                           TextWrapping="Wrap"
+                           FontSize="11"
+                           Foreground="{DynamicResource Overlay.Warning}"
+                           IsVisible="{Binding IsInvalid}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Stream" DataType="settings:StreamSettingsViewModel">
+            <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="6" Text="Picture" VerticalAlignment="Center" />
+                <ContentControl Classes="place" Grid.Row="6" Grid.Column="1" Content="{Binding Place}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Text="Resolution" VerticalAlignment="Center" />
+                <ContentControl Classes="resolution" Grid.Column="1" Content="{Binding Resolution}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="1" Text="Frame rate" VerticalAlignment="Center" />
+                <ContentControl Classes="fps" Grid.Row="1" Grid.Column="1" Content="{Binding Fps}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="2" Text="Bitrate (Mbit/s)" VerticalAlignment="Center" />
+                <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,2">
+                    <TextBox Classes="bitrate" Text="{Binding Bitrate}" PlaceholderText="{Binding Unset}" />
+                    <TextBlock Text="A number from 0.5 to 500; this one is not saved."
+                               TextWrapping="Wrap"
+                               FontSize="11"
+                               Foreground="{DynamicResource Overlay.Warning}"
+                               IsVisible="{Binding IsBitrateInvalid}" />
+                </StackPanel>
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="3" Text="Video codec" VerticalAlignment="Center" />
+                <ContentControl Classes="codec" Grid.Row="3" Grid.Column="1" Content="{Binding Codec}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="4" Text="Display mode" VerticalAlignment="Center" />
+                <ContentControl Classes="displayMode" Grid.Row="4" Grid.Column="1" Content="{Binding DisplayMode}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+                <TextBlock Theme="{DynamicResource Overlay.FormLabel}" Grid.Row="5" Text="Quit app after" VerticalAlignment="Center" />
+                <ContentControl Classes="quitAfter" Grid.Row="5" Grid.Column="1" Content="{Binding QuitAfter}" ContentTemplate="{StaticResource Choice}" Margin="0,2" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="STREAM SETTINGS FOR ALL HOSTS" />
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,8"
+                   Text="What is left on Moonlight's own is set in Moonlight. Without a bitrate, Moonlight chooses one that suits a resolution or frame rate set here." />
+        <ContentControl Classes="defaults" Content="{Binding Defaults}" ContentTemplate="{StaticResource Stream}" />
+        <TextBlock Classes="pictureHint" Theme="{DynamicResource Overlay.Hint}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding PictureHint}" />
+
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="STREAM SETTINGS PER HOST" Margin="0,18,0,6" />
+        <ItemsControl ItemsSource="{Binding HostStreams}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="settings:HostStreamViewModel">
+                    <Border Classes="hostStream" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button Classes="open" DockPanel.Dock="Right" Content="{Binding OpenText}" Command="{Binding ToggleCommand}" Margin="10,0,0,0" />
+                                <TextBlock DockPanel.Dock="Right"
+                                           Text="own settings"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"
+                                           Margin="10,0,0,0"
+                                           Foreground="{DynamicResource Overlay.TextMuted}"
+                                           IsVisible="{Binding HasOwn}" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                            </DockPanel>
+                            <ContentControl Content="{Binding Stream}" ContentTemplate="{StaticResource Stream}" Margin="0,8,0,0" IsVisible="{Binding IsOpen}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="No host is listed yet." IsVisible="{Binding !HasHostStreams}" />
+
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="HOSTS AMONG YOUR MACHINES" Margin="0,18,0,0" />
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,8"
+                   Text="Choose the machines on which Sunshine runs. One that starts another system and gets another address there is known by its hardware address once it was seen; further addresses can be entered too." />
+        <ItemsControl ItemsSource="{Binding Machines}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="settings:MachineChoiceViewModel">
+                    <Border Classes="machine" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,7">
+                        <StackPanel>
+                            <CheckBox IsChecked="{Binding IsHost}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                                    <TextBlock Text="{Binding Address}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" Foreground="{DynamicResource Overlay.TextMuted}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Margin="28,4,0,0" IsVisible="{Binding IsHost}">
+                                <TextBox Classes="otherAddresses" Text="{Binding OtherAddresses}" PlaceholderText="Further addresses, separated by commas" />
+                                <TextBlock Text="Only names and IP addresses, with a port where it is not 47989. The others are ignored."
+                                           TextWrapping="Wrap"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource Overlay.Warning}"
+                                           IsVisible="{Binding HasInvalidAddress}" />
+                                <DockPanel Margin="0,4,0,0" IsVisible="{Binding HardwareAddress, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <Button Classes="forgetHardware"
+                                            DockPanel.Dock="Right"
+                                            Content="Forget"
+                                            Command="{Binding #Root.DataContext.ForgetHardwareAddressCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                                               VerticalAlignment="Center"
+                                               Text="{Binding HardwareAddress, StringFormat='Hardware address {0}'}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="No machine is entered yet." IsVisible="{Binding !HasMachines}" />
+        <Button Content="Open Machines page" HorizontalAlignment="Left" Margin="0,10,0,0" Command="{Binding OpenMachinesPageCommand}" />
+
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="OTHER HOSTS" Margin="0,18,0,6" />
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"
+                   Text="Hosts that announce themselves in the network are found without being entered." />
+        <ItemsControl ItemsSource="{Binding Added}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="settings:AddedHostViewModel">
+                    <Border Classes="added" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                        <DockPanel>
+                            <Button Classes="remove"
+                                    DockPanel.Dock="Right"
+                                    Content="Remove"
+                                    Command="{Binding #Root.DataContext.RemoveCommand}"
+                                    CommandParameter="{Binding}" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Overlay.Text}" />
+                                <TextBlock Text="{Binding Addresses}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="10.5" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Overlay.TextMuted}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="*,8,*,8,Auto" Margin="0,8,0,0">
+            <TextBox Classes="newName" Text="{Binding NewName}" PlaceholderText="Name (optional)" />
+            <TextBox Classes="newAddress" Grid.Column="2" Text="{Binding NewAddress}" PlaceholderText="Host name or address" />
+            <Button Classes="add" Grid.Column="4" Content="Add" Command="{Binding AddCommand}" />
+        </Grid>
+        <TextBlock Classes="addProblem"
+                   Text="{Binding AddProblem}"
+                   TextWrapping="Wrap"
+                   FontSize="11"
+                   Margin="0,4,0,0"
+                   Foreground="{DynamicResource Overlay.Warning}"
+                   IsVisible="{Binding AddProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="MOONLIGHT" Margin="0,18,0,6" />
+        <TextBox Classes="program" Text="{Binding ProgramPath}" PlaceholderText="Full path of the program; empty to find it" />
+        <TextBlock Classes="programHint" Theme="{DynamicResource Overlay.Hint}" Text="{Binding ProgramHint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,38 @@
+# Notes for coding assistants
+
+This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat) on Linux. It needs the
+draft pull requests #50 and #60 there, neither merged; it was built against the branch
+`pr/10-machine-menu-entries-v2` of <https://github.com/nschmidt34/meerkat>, commit `c55bc43`. Meerkat
+loads the assembly from its plugins folder; every public class in it that implements `IOverlayWidget`
+becomes a widget. The contracts come from the source tree of Meerkat named by `MeerkatSource`; read
+its types instead of guessing them, and `docs/building-widgets.md` there for how they are meant to be
+used. See [README.md](README.md) for building and installing.
+
+## Commands
+
+- `dotnet test Meerkat.Plugins.Moonlight.slnx -c Release` runs the tests. They need no display and no
+  Moonlight; the programs and hosts in them are made up, on the loopback address. `XServerTests` also need
+  a virtual X server and `MOONLIGHT_STAND_IN`; see [README.md](README.md). Run them after any change
+  under `Embedding/`.
+- `dotnet build Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj -c Release -t:InstallPlugin`
+  installs the plugin for the user. Do not run it, and do not end Meerkat, without being asked.
+
+## Rules
+
+- Never stream from, pair with or quit anything on a real host while developing.
+- Never read or log the configuration of Moonlight: it holds the private key of the client.
+- The password of Sunshine's web page is never asked for or stored.
+- Start programs without a shell, and only with host and app names that passed `HostAddress` and `Names`.
+- Ending the app on a host keeps its confirmation.
+- Pass only options that `moonlight stream --help` lists.
+- Do not change the id of the widget (`moonlight`) or what its settings mean.
+- The window of a stream held in the panel must be given back before anything around it is destroyed:
+  X destroys the windows inside a window with it. Keep the holder, never destroy it.
+- Draw nothing over the picture in the tab: the window of another program covers it.
+- Ask X through XCB (`Embedding/XcbWindowServer.cs`), not Xlib: its error handler belongs to Meerkat, and
+  windows of other programs vanish at any moment.
+- Meerkat creates the widget with the services of its shell: keep one public constructor that asks for
+  those only.
+- Meerkat brings the contracts, Avalonia and the toolkit; they are built against, not copied. Keep the
+  output to what the plugin alone needs, and keep it the same for the same sources: a Meerkat with plugin
+  approval approves exactly these files. Never write into the folder of the plugin.

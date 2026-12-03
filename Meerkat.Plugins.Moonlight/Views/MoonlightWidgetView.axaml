@@ -1,0 +1,236 @@
+<UserControl x:Class="Meerkat.Plugins.Moonlight.Views.MoonlightWidgetView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Plugins.Moonlight.Views"
+             x:Name="Root"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="DangerSurface" Color="#24FF6B6B" />
+
+        <DataTemplate x:Key="AppRow">
+            <Border Classes="app" BorderBrush="{DynamicResource Overlay.Border}" BorderThickness="0,1,0,0" Padding="0,5" MinHeight="37">
+                <DockPanel>
+                    <Button Classes="stream"
+                            DockPanel.Dock="Right"
+                            Content="Stream"
+                            VerticalAlignment="Center"
+                            Margin="10,0,0,0"
+                            IsEnabled="{Binding CanStream}"
+                            Command="{Binding #Root.DataContext.StreamCommand}"
+                            CommandParameter="{Binding}" />
+                    <Border DockPanel.Dock="Right"
+                            Classes="running"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            CornerRadius="9"
+                            Padding="8,2"
+                            VerticalAlignment="Center"
+                            Margin="10,0,0,0"
+                            IsVisible="{Binding IsRunning}">
+                        <TextBlock Text="running" FontSize="11" Foreground="{DynamicResource Overlay.Success}" />
+                    </Border>
+                    <TextBlock Classes="appName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="HostCard">
+            <Border Classes="host"
+                    BorderBrush="{DynamicResource Overlay.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,10"
+                    Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel>
+                        <Button Classes="apps"
+                                DockPanel.Dock="Right"
+                                Content="{Binding AppsText}"
+                                VerticalAlignment="Top"
+                                Margin="10,0,0,0"
+                                IsVisible="{Binding CanShowApps}"
+                                Command="{Binding #Root.DataContext.ToggleAppsCommand}"
+                                CommandParameter="{Binding}" />
+                        <Ellipse DockPanel.Dock="Left"
+                                 Classes="dot"
+                                 Classes.online="{Binding IsOnline}"
+                                 Width="8"
+                                 Height="8"
+                                 VerticalAlignment="Top"
+                                 Margin="0,5,8,0" />
+                        <StackPanel>
+                            <TextBlock Classes="hostName" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="address"
+                                       Text="{Binding AddressText}"
+                                       FontFamily="{DynamicResource Overlay.MonoFont}"
+                                       FontSize="10.5"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <TextBlock Classes="state"
+                                       Text="{Binding StateText}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Classes="streaming"
+                               Text="{Binding StreamingText}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource Overlay.Success}"
+                               IsVisible="{Binding StreamingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                    <WrapPanel Margin="0,8,0,0" IsVisible="{Binding HasButtons}">
+                        <Button Classes="pair"
+                                Content="Pair"
+                                Margin="0,0,8,0"
+                                IsVisible="{Binding CanPair}"
+                                Command="{Binding #Root.DataContext.PairCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Classes="quit"
+                                Content="{Binding QuitText}"
+                                MaxWidth="260"
+                                Margin="0,0,8,0"
+                                IsVisible="{Binding CanQuit}"
+                                Command="{Binding #Root.DataContext.AskQuitCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Classes="forget"
+                                Content="Forget"
+                                ToolTip.Tip="Remove this host from the list until it answers again"
+                                IsVisible="{Binding CanForget}"
+                                Command="{Binding #Root.DataContext.ForgetCommand}"
+                                CommandParameter="{Binding}" />
+                    </WrapPanel>
+
+                    <Border Classes="pairing"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Overlay.Accent}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,8"
+                            Margin="0,8,0,0"
+                            IsVisible="{Binding IsPairing}">
+                        <StackPanel>
+                            <TextBlock Text="Enter this PIN in Sunshine:" TextWrapping="Wrap" />
+                            <TextBlock Classes="pin" Text="{Binding Pin}" FontFamily="{DynamicResource Overlay.MonoFont}" FontSize="26" Margin="0,4" />
+                            <TextBlock Text="Moonlight has opened a window with the same PIN. Close it once it says that pairing is complete."
+                                       TextWrapping="Wrap"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Classes="pinPage"
+                                        Theme="{DynamicResource Overlay.PrimaryButton}"
+                                        Content="Open Sunshine's PIN page"
+                                        Margin="0,0,8,0"
+                                        Command="{Binding #Root.DataContext.OpenPinPageCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Classes="cancelPairing" Content="Cancel" Command="{Binding #Root.DataContext.CancelPairingCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="question"
+                            Background="{DynamicResource Overlay.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Overlay.Accent}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,8"
+                            Margin="0,8,0,0"
+                            IsVisible="{Binding IsAskingQuit}">
+                        <StackPanel>
+                            <TextBlock Classes="questionText" Text="{Binding QuitQuestion}" TextWrapping="Wrap" />
+                            <TextBlock Text="The app ends on the host, whoever is using it. What was not saved there is lost."
+                                       TextWrapping="Wrap"
+                                       FontSize="11"
+                                       Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Overlay.TextMuted}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Classes="confirm"
+                                        Theme="{DynamicResource Overlay.PrimaryButton}"
+                                        Content="Quit app"
+                                        Command="{Binding #Root.DataContext.ConfirmQuitCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Classes="cancel"
+                                        Content="Cancel"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding #Root.DataContext.CancelQuitCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="notice"
+                            Classes.error="{Binding IsNoticeError}"
+                            CornerRadius="6"
+                            Padding="12,4,6,4"
+                            Margin="0,8,0,0"
+                            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <DockPanel>
+                            <Button Classes="dismiss"
+                                    DockPanel.Dock="Right"
+                                    Theme="{DynamicResource Overlay.IconButton}"
+                                    Content="&#xE711;"
+                                    FontSize="9"
+                                    VerticalAlignment="Top"
+                                    Margin="8,0,0,0"
+                                    ToolTip.Tip="Dismiss"
+                                    Command="{Binding #Root.DataContext.DismissCommand}"
+                                    CommandParameter="{Binding}" />
+                            <TextBlock Classes="noticeText" Text="{Binding Notice}" TextWrapping="Wrap" Margin="0,3" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Classes="appList" Margin="0,8,0,0" IsVisible="{Binding IsAppsOpen}">
+                        <TextBlock Classes="loading" Theme="{DynamicResource Overlay.Hint}" Text="Asking Moonlight for the apps …" IsVisible="{Binding IsLoadingApps}" />
+                        <TextBlock Classes="appsProblem"
+                                   Text="{Binding AppsProblem}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,6"
+                                   Foreground="{DynamicResource Overlay.Warning}"
+                                   IsVisible="{Binding AppsProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Border}" />
+        </Style>
+        <Style Selector="Ellipse.dot.online">
+            <Setter Property="Fill" Value="{DynamicResource Overlay.Success}" />
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource Overlay.SurfaceRaised}" />
+        </Style>
+        <Style Selector="Border.notice.error">
+            <Setter Property="Background" Value="{StaticResource DangerSurface}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The picture stays where it is while the list below it is scrolled: a window of its own is not clipped. -->
+    <DockPanel>
+        <views:PictureView DockPanel.Dock="Top" DataContext="{Binding Picture}" IsVisible="{Binding IsShown}" Margin="0,0,0,12" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock Classes="missing"
+                           Text="Moonlight was not found on this computer. Install it, or enter its path in the settings."
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,10"
+                           Foreground="{DynamicResource Overlay.Warning}"
+                           IsVisible="{Binding IsMoonlightMissing}" />
+                <ItemsControl ItemsSource="{Binding Hosts}" ItemTemplate="{StaticResource HostCard}" Focusable="False" />
+                <TextBlock Classes="searching" Theme="{DynamicResource Overlay.Hint}" Text="Looking for hosts …" IsVisible="{Binding IsSearching}" />
+                <StackPanel Classes="empty" Spacing="8" IsVisible="{Binding IsEmpty}">
+                    <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                               Text="No Sunshine host answers in this network. Add one by name or address, or choose among your machines, in the settings."
+                               TextWrapping="Wrap" />
+                    <Button Content="Settings" HorizontalAlignment="Left" Command="{Binding OpenSettingsCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
