@@ -20,6 +20,8 @@ used. See [README.md](README.md) for building and installing.
 ## Rules
 
 - Never stream from, pair with or quit anything on a real host while developing.
+- Run Moonlight by itself only for a host the user named or allowed (`HostEntry.NeedsConsent`); an
+  announcement or an answer of a host is not enough.
 - Never read or log the configuration of Moonlight: it holds the private key of the client.
 - The password of Sunshine's web page is never asked for or stored.
 - Start programs without a shell, and only with host and app names that passed `HostAddress` and `Names`.

@@ -26,6 +26,7 @@ public class Screenshots
     {
         var setup = new Setup(Setup.Machine("gaming-pc", Pc));
         setup.Settings(settings => settings.Hosts.Add(new AddedHost { Id = "attic", Name = "Attic", Addresses = "attic.lan" }));
+        setup.Tick("gaming-pc");
         setup.Network.Up(Pc, "uid-pc", "DESKTOP-9", "AA:BB:CC:00:11:22", FakeMoonlight.SteamId);
         setup.Network.Up(MediaPc, "uid-media", "mediapc");
         setup.Moonlight.Paired.Add(Pc);
@@ -83,6 +84,10 @@ public class Screenshots
 
         var (setup, pairing) = await StartAsync();
         var view = Tab(pairing);
+
+        // The host that only announced itself is allowed first; then it can be paired.
+        view.Click(First<Button>(view, "allow"));
+        await Headless.Until(() => pairing.Monitor.Entries.All(entry => !entry.IsOnline || entry.Paired is not null), "the answer of Moonlight");
         view.Click(First<Button>(view, "pair"));
         Save(view, "03-pairing");
         pairing.Controller.CancelPairing();

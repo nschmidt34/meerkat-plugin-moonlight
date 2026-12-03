@@ -12,6 +12,7 @@ public class ControllerTests
     private static async Task<(Setup Setup, MoonlightWidget Widget)> StartAsync(bool paired = true, int running = 0)
     {
         var setup = new Setup(Setup.Machine("tower", Address));
+        setup.Tick("tower");
         setup.Network.Up(Address, "uid-1", "TOWER", running: running);
         if (paired)
         {

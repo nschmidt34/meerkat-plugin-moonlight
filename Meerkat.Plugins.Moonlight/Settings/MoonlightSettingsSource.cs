@@ -46,6 +46,8 @@ public sealed class MoonlightSettingsSource
         settings.Hosts ??= [];
         settings.Servers ??= [];
         settings.HostStreams ??= [];
+        settings.Allowed ??= [];
+        settings.Allowed.RemoveAll(allowed => allowed?.ServerId is null || allowed.Address is null);
         settings.Machines.RemoveAll(machine => string.IsNullOrEmpty(machine?.MachineId));
         settings.Hosts.RemoveAll(host => host?.Id is null || host.Addresses is null);
         settings.Servers.RemoveAll(server => server?.Id is null);

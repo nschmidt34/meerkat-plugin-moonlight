@@ -19,6 +19,7 @@ public class EmbeddedStreamTests
     private static async Task<(Setup Setup, MoonlightWidget Widget)> StartAsync(Action<MoonlightSettings>? settings = null)
     {
         var setup = new Setup(Setup.Machine("tower", Address)) { Windows = new FakeWindows(), Time = new ManualTime() };
+        setup.Tick("tower");
         setup.Network.Up(Address, "uid-1", "TOWER");
         setup.Moonlight.Paired.Add(Address);
         if (settings is not null)
@@ -159,6 +160,7 @@ public class EmbeddedStreamTests
     public Task Disconnect_AsksTheWindowToCloseAndInsistsIfItDoesNot() => Headless.Run(async () =>
     {
         var setup = new Setup(Setup.Machine("tower", Address)) { Windows = new FakeWindows() };
+        setup.Tick("tower");
         setup.Network.Up(Address, "uid-1", "TOWER");
         setup.Moonlight.Paired.Add(Address);
         var widget = await setup.StartAsync();

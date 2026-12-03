@@ -13,7 +13,7 @@ public static class MoonlightMachineActions
     {
         // What the host itself says counts: after another system was started, the machine may be a host
         // that answers under another address while whoever asks sees the machine as offline.
-        if (!controller.IsAvailable || HostOf(machine.Id, monitor) is not { IsOnline: true, Paired: not false } host)
+        if (!controller.IsAvailable || HostOf(machine.Id, monitor) is not { IsOnline: true, Paired: not false, NeedsConsent: false } host)
         {
             return [];
         }

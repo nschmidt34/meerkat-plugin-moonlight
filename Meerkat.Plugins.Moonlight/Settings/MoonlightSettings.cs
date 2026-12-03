@@ -46,6 +46,19 @@ public sealed class KnownServer
     public List<StreamApp> Apps { get; set; } = [];
 }
 
+/// <summary>
+/// A host the user allowed Moonlight to be asked about, as it was then: the id it gives itself, where it
+/// answered and, where known, the hardware address behind that. None of them is a proof of who it is.
+/// </summary>
+public sealed class AllowedHost
+{
+    public string ServerId { get; set; } = string.Empty;
+
+    public string Address { get; set; } = string.Empty;
+
+    public string? HardwareAddress { get; set; }
+}
+
 public sealed class MoonlightSettings
 {
     /// <summary>The full path of Moonlight; empty to find it.</summary>
@@ -58,6 +71,8 @@ public sealed class MoonlightSettings
     public List<AddedHost> Hosts { get; set; } = [];
 
     public List<KnownServer> Servers { get; set; } = [];
+
+    public List<AllowedHost> Allowed { get; set; } = [];
 
     /// <summary>The stream settings a host has of its own, by its key.</summary>
     public Dictionary<string, StreamSettings> HostStreams { get; set; } = [];

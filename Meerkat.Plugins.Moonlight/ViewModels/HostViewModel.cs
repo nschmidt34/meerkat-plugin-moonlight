@@ -25,6 +25,12 @@ public sealed partial class HostViewModel(string key) : ObservableObject
     private bool _canShowApps;
 
     [ObservableProperty]
+    private bool _needsConsent;
+
+    [ObservableProperty]
+    private bool _canAllow;
+
+    [ObservableProperty]
     private bool _canPair;
 
     [ObservableProperty]

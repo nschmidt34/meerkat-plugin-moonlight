@@ -286,6 +286,21 @@ public sealed partial class MoonlightWidgetViewModel : ObservableObject
         }
     }
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task Allow(HostViewModel host)
+    {
+        if (host.Entry is { } shown && _cancellation is { } cancellation)
+        {
+            try
+            {
+                await _controller.AllowAsync(shown, cancellation.Token);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+            }
+        }
+    }
+
     [RelayCommand]
     private void CancelPairing() => _controller.CancelPairing();
 
@@ -414,12 +429,14 @@ public sealed partial class MoonlightWidgetViewModel : ObservableObject
         host.Pin = pairing?.Pin;
         host.PinPage = pairing?.PinPage;
         host.IsQuitting = _controller.Quitting == entry.Key;
-        host.CanShowApps = usable && entry.Paired != false;
-        host.CanPair = usable && entry.Paired != true && _controller.Pairing is null;
+        host.NeedsConsent = entry.NeedsConsent;
+        host.CanAllow = usable && entry.NeedsConsent;
+        host.CanShowApps = usable && entry.Paired != false && !entry.NeedsConsent;
+        host.CanPair = usable && entry.Paired != true && !entry.NeedsConsent && _controller.Pairing is null;
         host.CanQuit = usable && entry is { Paired: true, IsBusy: true } && _controller.Quitting is null;
         host.QuitText = $"Quit {entry.RunningApp ?? "the running app"}";
         host.CanForget = entry.CanForget;
-        host.HasButtons = host.CanPair || host.CanQuit || host.CanForget;
+        host.HasButtons = host.CanAllow || host.CanPair || host.CanQuit || host.CanForget;
         host.IsAppsOpen &= host.CanShowApps;
         if (host.IsAskingQuit && (!host.CanQuit || entry.RunningAppId != host.QuitAppId))
         {
@@ -430,7 +447,7 @@ public sealed partial class MoonlightWidgetViewModel : ObservableObject
             : string.Join(" · ", new[]
             {
                 "Online",
-                entry.Paired switch { true => "paired", false => "not paired", _ => "pairing not checked" },
+                entry.Paired switch { true => "paired", false => "not paired", _ => entry.NeedsConsent ? "Moonlight not asked yet" : "pairing not checked" },
                 entry.IsBusy ? $"{entry.RunningApp ?? "an app"} is running" : null,
             }.OfType<string>());
         if (host.IsQuitting)
@@ -460,7 +477,7 @@ public sealed partial class MoonlightWidgetViewModel : ObservableObject
     private void Announce()
     {
         var offered = _monitor.Entries
-            .Where(entry => entry is { MachineId: not null, IsOnline: true, Paired: not false })
+            .Where(entry => entry is { MachineId: not null, IsOnline: true, Paired: not false, NeedsConsent: false })
             .Select(entry => entry.MachineId);
         var announced = $"{_controller.IsAvailable}|{Status?.Summary}|{string.Join(',', offered)}";
         if (announced != _announced)

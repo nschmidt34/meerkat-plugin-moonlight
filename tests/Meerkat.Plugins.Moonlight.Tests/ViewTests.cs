@@ -14,6 +14,7 @@ public class ViewTests
     private static async Task<(Setup Setup, MoonlightWidget Widget, Window Window)> ShowAsync(bool paired = true, int running = 0)
     {
         var setup = new Setup();
+        setup.Allowed("uid-1", Address);
         setup.Network.Up(Address, "uid-1", "TOWER", running: running);
         if (paired)
         {

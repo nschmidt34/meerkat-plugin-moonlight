@@ -142,16 +142,39 @@ public sealed class HostMonitor(
         }
     }
 
+    /// <summary>
+    /// Keeps that the user allows Moonlight to be asked about a host. It counts for what <paramref name="shown"/>
+    /// showed: false, and nothing is kept, if the host answers differently by now.
+    /// </summary>
+    public bool Allow(HostEntry shown)
+    {
+        if (Find(shown.Key) is not { NeedsConsent: true, Address: { } address, ServerId: { } id }
+            || address != shown.Address || id != shown.ServerId)
+        {
+            return false;
+        }
+
+        settings.Remember(current =>
+        {
+            current.Allowed.RemoveAll(allowed => allowed.ServerId == id);
+            current.Allowed.Add(new AllowedHost { ServerId = id, Address = address.Text, HardwareAddress = HardwareAt(address) });
+        });
+        Recompose();
+        return true;
+    }
+
     /// <summary>Drops what was learned about a host that does not answer, so that it leaves the list.</summary>
     public void Forget(string key)
     {
-        foreach (var id in _seen.Values.Where(server => server.Host == key).Select(server => server.Id).ToList())
+        var ids = _seen.Values.Concat(settings.Current.Servers).Where(server => server.Host == key).Select(server => server.Id).ToHashSet();
+        foreach (var id in ids)
         {
             _seen.Remove(id);
         }
 
         settings.Remember(current =>
         {
+            current.Allowed.RemoveAll(allowed => ids.Contains(allowed.ServerId));
             current.Servers.RemoveAll(server => server.Host == key);
             current.HostStreams.Remove(key);
         });
@@ -252,6 +275,7 @@ public sealed class HostMonitor(
         entry.Paired,
         entry.RunningAppId,
         entry.Apps,
+        entry.NeedsConsent,
         entry.CanForget,
     };
 
@@ -269,6 +293,8 @@ public sealed class HostMonitor(
             ServerId = server?.Id,
             Paired = server?.Paired,
             Apps = server is null ? [] : [.. server.Apps],
+            NeedsConsent = group is not null && server?.Paired is null
+                && !IsNamed(group.Address) && !IsAllowed(group.Info.UniqueId, group.Address),
             RunningAppId = group?.Info.RunningAppId ?? 0,
             CanForget = group is null && kind != HostKind.Added
                 && !settings.Current.Machines.Any(chosen => chosen.MachineId == machineId && chosen.IsHost),
@@ -335,6 +361,39 @@ public sealed class HostMonitor(
         settings.Current.Machines.FirstOrDefault(entry => entry.MachineId == machineId)?.HardwareAddress is { } hardware
         && AddressesOf(address.Host).Any(ip => _hardware.GetValueOrDefault(ip) == hardware);
 
+    // Whether the user gave this very address as that of a host: one added in the settings, or one of a machine
+    // ticked there. Being found by an announcement or by a hardware address does not count.
+    private bool IsNamed(HostAddress address)
+    {
+        var current = settings.Current;
+        var named = current.Hosts.SelectMany(host => Parse(host.Addresses)).ToList();
+        foreach (var machine in machines.Machines)
+        {
+            if (current.Machines.FirstOrDefault(entry => entry.MachineId == machine.Id) is not { IsHost: true } kept)
+            {
+                continue;
+            }
+
+            if (HostAddress.TryParse(_sshNames.GetValueOrDefault(machine.Id, machine.Address)) is { } own)
+            {
+                named.Add(own);
+            }
+
+            named.AddRange(Parse(kept.OtherAddresses));
+        }
+
+        return named.Any(other => other.Port == address.Port && Leads(other.Host, address.Host));
+    }
+
+    // The id alone is told to anybody who asks, so it counts only where it was when the user allowed it.
+    private bool IsAllowed(string serverId, HostAddress address) => settings.Current.Allowed.Any(allowed =>
+        allowed.ServerId == serverId
+        && HostAddress.TryParse(allowed.Address) == address
+        && (allowed.HardwareAddress is null || allowed.HardwareAddress == HardwareAt(address)));
+
+    private string? HardwareAt(HostAddress address) =>
+        AddressesOf(address.Host).Select(ip => _hardware.GetValueOrDefault(ip)).FirstOrDefault(hardware => hardware is not null);
+
     private string? MachineAt(HostAddress address) =>
         (machines.Machines.FirstOrDefault(machine => Matches(machine.Id, address))
             ?? machines.Machines.FirstOrDefault(machine => HasHardwareOf(machine.Id, address)))?.Id;
@@ -345,7 +404,8 @@ public sealed class HostMonitor(
         var groups = new List<Answered>();
         foreach (var installation in _answers.GroupBy(answer => answer.Info.UniqueId))
         {
-            var first = installation.First();
+            // Where one id answers at several addresses nobody knows of, the one the user allowed counts.
+            var first = installation.OrderByDescending(answer => IsAllowed(answer.Info.UniqueId, answer.Address)).First();
             var answered = installation
                 .Select(answer => (answer.Address, answer.Info, Key: KeyAt(answer.Address)))
                 .Where(answer => answer.Key is not null)

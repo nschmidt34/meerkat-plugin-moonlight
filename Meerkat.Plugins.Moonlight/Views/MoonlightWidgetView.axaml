@@ -81,7 +81,21 @@
                                Foreground="{DynamicResource Overlay.Success}"
                                IsVisible="{Binding StreamingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
+                    <TextBlock Classes="consent"
+                               Text="Any device in the network can announce itself as a host. Allow only one you know."
+                               TextWrapping="Wrap"
+                               FontSize="11"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource Overlay.TextMuted}"
+                               IsVisible="{Binding NeedsConsent}" />
+
                     <WrapPanel Margin="0,8,0,0" IsVisible="{Binding HasButtons}">
+                        <Button Classes="allow"
+                                Content="Ask Moonlight about it"
+                                Margin="0,0,8,0"
+                                IsVisible="{Binding CanAllow}"
+                                Command="{Binding #Root.DataContext.AllowCommand}"
+                                CommandParameter="{Binding}" />
                         <Button Classes="pair"
                                 Content="Pair"
                                 Margin="0,0,8,0"

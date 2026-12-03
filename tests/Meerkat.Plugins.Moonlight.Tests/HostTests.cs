@@ -11,9 +11,10 @@ public class HostTests
     private static HostEntry Only(MoonlightWidget widget) => Assert.Single(widget.Monitor.Entries);
 
     [Fact]
-    public Task AnnouncedHost_IsListedAndAskedAboutThePairingOnce() => Headless.Run(async () =>
+    public Task AllowedHost_IsListedAndAskedAboutThePairingOnce() => Headless.Run(async () =>
     {
         var setup = new Setup();
+        setup.Allowed("uid-1", "192.168.1.20");
         setup.Network.Up("192.168.1.20", "uid-1", "TOWER", running: FakeMoonlight.SteamId);
         setup.Moonlight.Paired.Add("192.168.1.20");
 
@@ -35,6 +36,7 @@ public class HostTests
     public Task Pairing_IsNotCheckedWhileNobodyLooks() => Headless.Run(async () =>
     {
         var setup = new Setup();
+        setup.Allowed("uid-1", "192.168.1.20");
         setup.Overlay.Set(isVisible: true, isPanelOpen: false);
         setup.Network.Up("192.168.1.20", "uid-1", "TOWER");
 
@@ -54,6 +56,7 @@ public class HostTests
     public Task PairedHost_StaysListedWhileItIsOffAndCanBeForgotten() => Headless.Run(async () =>
     {
         var setup = new Setup();
+        setup.Allowed("uid-1", "192.168.1.20");
         setup.Network.Up("192.168.1.20", "uid-1", "TOWER");
         setup.Moonlight.Paired.Add("192.168.1.20");
         var widget = await setup.StartAsync();
@@ -69,6 +72,7 @@ public class HostTests
         later.Monitor.Forget(host.Key);
         Assert.Empty(later.Monitor.Entries);
         Assert.Empty(setup.Store.Saved.Servers);
+        Assert.Empty(setup.Store.Saved.Allowed);
         await later.StopAsync(CancellationToken.None);
     });
 

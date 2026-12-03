@@ -12,6 +12,8 @@ separately. Product names belong to their owners.
 
 - Its tab lists the hosts: whether they answer, their address, whether Moonlight is paired with them and
   which app is running.
+- Moonlight is not asked about a host you did not name until you allow it, see
+  [Which hosts Moonlight is asked about](#which-hosts-moonlight-is-asked-about).
 - **Pair** shows a PIN to enter on Sunshine's web page (a button opens it) and says whether pairing
   worked. The widget never asks for the password of that page.
 - **Apps** lists what a host offers; **Stream** starts Moonlight with an app. **Quit** ends the running app
@@ -42,8 +44,9 @@ separately. Product names belong to their owners.
 
 **On this computer:**
 
-- It starts Moonlight (`list`, `pair`, `stream`, `quit`). `moonlight list` runs **by itself**, once for every
-  host that answers while the tab is shown, also for hosts that were merely found in the network.
+- It starts Moonlight (`list`, `pair`, `stream`, `quit`). `moonlight list` runs **by itself**, once for a
+  host that answers while the tab is shown and was never asked about, but only where you named its address or
+  allowed it, see [Which hosts Moonlight is asked about](#which-hosts-moonlight-is-asked-about).
 - It moves the window of the stream into Meerkat's panel and back (X11), and starts Moonlight as an X11
   program for that.
 - **Disconnect** closes the Moonlight window of the stream; if Moonlight does not end, it is sent a
@@ -191,6 +194,33 @@ keyboard focus in the way a window on the desktop has it, so settings of Moonlig
 Whether a host is on and what it runs is read from Sunshine's `serverinfo` page, which needs no pairing.
 Hosts are asked every 8 seconds while the tab is looked at and every 45 seconds otherwise.
 
+## Which hosts Moonlight is asked about
+
+Anything in the network can announce itself as a host. So before Moonlight is run for one, the widget wants
+to hear it from you:
+
+- **No click is needed** where the host answers at an address you gave: one of a host added in the settings,
+  or of a machine ticked there (its own address, the name an SSH alias stands for, or one of its *Further
+  addresses*), with the same port.
+- **No click is needed** where Moonlight already said whether the installation is paired. That answer is
+  stored and shown; Moonlight is not asked again by itself.
+- **Otherwise** the card says "Moonlight not asked yet" and has one button, *Ask Moonlight about it*. Until
+  you press it, Moonlight is not run for that host, and nothing is offered for it in the menu of a machine.
+  This also holds for a machine that is only recognised by its hardware address, or that you did not tick.
+
+Your consent is stored for the host as it was then: the id its Sunshine gives, the address and port it
+answered at, and the hardware address behind that, where this computer knows it. If one of the three differs
+later, you are asked again. *Forget* drops it, which is offered for some hosts while they are off;
+otherwise remove the entry under `Allowed` in the settings file.
+
+**The limit:** none of this proves who answers. Sunshine tells its id to anybody who asks, and addresses and
+hardware addresses can be taken over by another device in the same network, most easily while the host is
+off. The same holds for an address you named, and for a name that is looked up by an unauthenticated
+service such as multicast DNS. A device that copies the id of a host this computer is already paired with is
+shown as paired; Moonlight is not asked about it by itself, but your own clicks run Moonlight against it, and
+what protects you then is Moonlight's check of the host, which this plugin does not control. Use it in
+networks you trust.
+
 ## A computer with two systems
 
 A computer that starts another system may get another address there and runs another installation of
@@ -205,7 +235,8 @@ on its card. This works when
   The widget does not search the network address by address.
 
 Where that is not so, enter the other address or name under *Further addresses* of the machine. Either way
-**each system has to be paired once**, since each has its own Sunshine. The settings show the learned
+**each system has to be paired once**, since each has its own Sunshine. A system found by the hardware
+address alone first needs *Ask Moonlight about it*, see above. The settings show the learned
 hardware address and let you forget it.
 
 The widget itself wakes no computer; a Wake-on-LAN plugin is for that. (Moonlight may send such a packet on its
@@ -217,8 +248,10 @@ The widget runs `moonlight list`, `pair`, `stream` and `quit`, without a shell, 
 names checked first. What it reads of Moonlight's files is described under
 [Moonlight's keys and files](#moonlights-keys-and-files).
 
-- Whether a host is paired is only known by asking Moonlight, so `moonlight list` is run once for every
-  host that answers while the tab is shown. Moonlight remembers a host it was asked about in its own list.
+- Whether a host is paired is only known by asking Moonlight, so `moonlight list` is run once for a host
+  that answers while the tab is shown, was never asked about, and needs no consent
+  ([see above](#which-hosts-moonlight-is-asked-about)). Moonlight remembers a host it was asked about in its
+  own list.
 - Moonlight may send a Wake-on-LAN packet to a host it knows when it is asked about it.
 - Pairing and quitting open a window of Moonlight. Close the pairing window once it says that pairing is
   complete; the widget then checks the result.
@@ -231,8 +264,9 @@ names checked first. What it reads of Moonlight's files is described under
 ## What is stored
 
 In the settings file of Meerkat under `WidgetSettings.moonlight`: the stream settings, the added hosts,
-which machines are hosts with their further and hardware addresses, and for every installation Moonlight
-was asked about its id, name, address, whether it is paired and its app names. No password, PIN or key.
+which machines are hosts with their further and hardware addresses, the hosts you allowed (id, address,
+hardware address), and for every installation Moonlight was asked about its id, name, address, whether it is
+paired and its app names. No password, PIN or key.
 
 ## What is tested and what is not
 
@@ -245,7 +279,8 @@ than the branch named above (not with the public branch itself), Moonlight 6.2.0
 running Sunshine: the stream inside the tab worked, with picture, mouse, keyboard, sound, pop out and back,
 hiding the panel, switching tabs and disconnect.
 
-**Never tried on real hardware:** everything else. In particular other desktops than KDE Plasma on Wayland
+**Never tried on real hardware:** everything else, among it the consent before Moonlight is asked about a
+host, which came after that use and is covered by the automated tests only. In particular other desktops than KDE Plasma on Wayland
 (including a plain X11 session), pairing beyond what that use needed, Moonlight as a flatpak, a distribution
 package or in any other packaging than the snap of version 6.2.0, hosts running another system than Windows,
 and recognising a computer with two systems.

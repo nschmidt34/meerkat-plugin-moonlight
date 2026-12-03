@@ -30,6 +30,8 @@ public sealed class MoonlightController(
     /// <summary>What error 503 of a host means; Moonlight says it in a window of its own.</summary>
     internal const string OneStreamOnly = "A host allows one stream at a time: if Moonlight reported error 503, end the other stream first.";
 
+    internal const string NotAllowed = "Moonlight was not asked about this host yet. Allow that on the Moonlight tab first.";
+
     private readonly Dictionary<string, HostNotice> _notices = [];
     private readonly HashSet<string> _checked = [];
     private readonly SemaphoreSlim _listing = new(1);
@@ -81,9 +83,15 @@ public sealed class MoonlightController(
         await _listing.WaitAsync(cancellationToken);
         try
         {
-            if (monitor.Find(hostKey) is not { Address: { } address, ServerId: { } server })
+            if (monitor.Find(hostKey) is not { Address: { } address, ServerId: { } server } host)
             {
                 return AppList.Because(AppListOutcome.Unreachable, "The host does not answer.");
+            }
+
+            // Looked at only now: while waiting, the key may have come to stand for another address.
+            if (host.NeedsConsent)
+            {
+                return AppList.Because(AppListOutcome.Failed, NotAllowed);
             }
 
             _checked.Add(server);
@@ -105,9 +113,36 @@ public sealed class MoonlightController(
         }
     }
 
+    /// <summary>The user allows Moonlight to be asked about the host as it was shown, which is then done.</summary>
+    public async Task AllowAsync(HostEntry shown, CancellationToken cancellationToken)
+    {
+        if (shown.ServerId is not { } server)
+        {
+            return;
+        }
+
+        // Marked first, so that the automatic check does not ask a second time.
+        var added = _checked.Add(server);
+        if (!monitor.Allow(shown))
+        {
+            if (added)
+            {
+                _checked.Remove(server);
+            }
+
+            return;
+        }
+
+        var apps = await LoadAppsAsync(shown.Key, cancellationToken);
+        if (apps.Outcome is AppListOutcome.Unreachable or AppListOutcome.Failed)
+        {
+            Say(shown.Key, new HostNotice($"Whether {shown.Name} is paired could not be checked. {apps.Problem}", true));
+        }
+    }
+
     /// <summary>
-    /// Asks about each host that answers and was never asked about, one after the other. Left out while a
-    /// stream or a pairing runs, so that no second Moonlight gets in its way.
+    /// Asks about each host that answers, was never asked about and needs no consent, one after the other. Left
+    /// out while a stream or a pairing runs, so that no second Moonlight gets in its way.
     /// </summary>
     public async Task CheckPairingAsync(CancellationToken cancellationToken)
     {
@@ -120,7 +155,7 @@ public sealed class MoonlightController(
         try
         {
             while (Stream is null && Pairing is null
-                && monitor.Entries.FirstOrDefault(entry => entry is { IsOnline: true, Paired: null, ServerId: { } id } && !_checked.Contains(id)) is { } host)
+                && monitor.Entries.FirstOrDefault(entry => entry is { IsOnline: true, Paired: null, NeedsConsent: false, ServerId: { } id } && !_checked.Contains(id)) is { } host)
             {
                 await LoadAppsAsync(host.Key, cancellationToken);
             }
@@ -152,6 +187,11 @@ public sealed class MoonlightController(
         if (monitor.Find(hostKey) is not { Address: { } address } host)
         {
             return "The host does not answer.";
+        }
+
+        if (host.NeedsConsent)
+        {
+            return NotAllowed;
         }
 
         if (!Names.IsAppName(app))
@@ -259,7 +299,7 @@ public sealed class MoonlightController(
 
     public async Task PairAsync(string hostKey, CancellationToken cancellationToken)
     {
-        if (Pairing is not null || monitor.Find(hostKey) is not { Address: { } address, ServerId: { } server } host)
+        if (Pairing is not null || monitor.Find(hostKey) is not { Address: { } address, ServerId: { } server, NeedsConsent: false } host)
         {
             return;
         }

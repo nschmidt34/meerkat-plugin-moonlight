@@ -40,6 +40,12 @@ public sealed record HostEntry
 
     public IReadOnlyList<StreamApp> Apps { get; init; } = [];
 
+    /// <summary>
+    /// The host answers, Moonlight was not asked about it, and the user neither named the address it answers at
+    /// nor allowed it there. Nothing of Moonlight is run for it until the user does.
+    /// </summary>
+    public bool NeedsConsent { get; init; }
+
     public int RunningAppId { get; init; }
 
     /// <summary>Whether the host is only listed for what was learned about it, which can be dropped.</summary>

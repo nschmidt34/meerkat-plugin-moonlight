@@ -256,6 +256,13 @@ internal sealed class Setup
 
     public ManualTime? Time { get; set; }
 
+    /// <summary>Ticks a machine as a host in the settings, which names its address.</summary>
+    public void Tick(string machineId) => Settings(settings => settings.Machines.Add(new MachineHost { MachineId = machineId, IsHost = true }));
+
+    /// <summary>The user allowed this installation at this address before.</summary>
+    public void Allowed(string serverId, string address, string? hardware = null) => Settings(settings =>
+        settings.Allowed.Add(new AllowedHost { ServerId = serverId, Address = address, HardwareAddress = hardware }));
+
     public void Settings(Action<MoonlightSettings> change)
     {
         var settings = Store.Saved;
