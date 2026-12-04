@@ -36,5 +36,5 @@ used. See [README.md](README.md) for building and installing.
 - Meerkat creates the widget with the services of its shell: keep one public constructor that asks for
   those only.
 - Meerkat brings the contracts, Avalonia and the toolkit; they are built against, not copied. Keep the
-  output to what the plugin alone needs, and keep it the same for the same sources: a Meerkat with plugin
-  approval approves exactly these files. Never write into the folder of the plugin.
+  output to what the plugin alone needs, and keep it the same for the same sources. Never write into the folder
+  of the plugin.
