@@ -257,11 +257,20 @@ internal sealed class Setup
     public ManualTime? Time { get; set; }
 
     /// <summary>Ticks a machine as a host in the settings, which names its address.</summary>
-    public void Tick(string machineId) => Settings(settings => settings.Machines.Add(new MachineHost { MachineId = machineId, IsHost = true }));
+    public void Tick(string machineId) => Prepare(settings => settings.Machines.Add(new MachineHost { MachineId = machineId, IsHost = true }));
 
     /// <summary>The user allowed this installation at this address before.</summary>
-    public void Allowed(string serverId, string address, string? hardware = null) => Settings(settings =>
+    public void Allowed(string serverId, string address, string? hardware = null) => Prepare(settings =>
         settings.Allowed.Add(new AllowedHost { ServerId = serverId, Address = address, HardwareAddress = hardware }));
+
+    // As the settings are before the widget starts. A file that changed would make Meerkat read its machines
+    // anew, which looks into the secret store; the tests assert that nothing of the widget does.
+    private void Prepare(Action<MoonlightSettings> change)
+    {
+        var settings = Store.Saved;
+        change(settings);
+        Store.Save(MoonlightWidget.WidgetId, settings);
+    }
 
     public void Settings(Action<MoonlightSettings> change)
     {
