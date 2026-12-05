@@ -5,6 +5,8 @@
 Parts of this repository are taken or adapted from [Meerkat](https://github.com/dominique-boerner/meerkat),
 including its draft of a Linux app:
 
+- `.github/workflows/release.yml`: the release workflow of Meerkat's plugin template, with the path of the
+  project changed
 - `tests/Meerkat.Plugins.Moonlight.Tests/Headless.cs`: taken nearly unchanged from a test helper of the Linux app
   (`linux/tests/Meerkat.Linux.Views.ServerServices.Tests/Headless.cs`), with one method added.
 - `.editorconfig`: taken from Meerkat, with the line ending changed.
@@ -43,6 +45,7 @@ Referenced by the build or the tests; none of their code is in this repository.
 
 | Package | Version | License | Holder |
 | --- | --- | --- | --- |
+| DominiqueBoerner.Meerkat.Abstractions, DominiqueBoerner.Meerkat.Ssh | 2.0.0 | MIT | Meerkat contributors |
 | Avalonia, Avalonia.Headless, Avalonia.Skia | 12.2.1 | MIT | The AvaloniaUI Project |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | .NET Foundation and Contributors |
 | Microsoft.Extensions.DependencyInjection | 10.0.15 | MIT | Microsoft |

@@ -256,6 +256,9 @@ internal sealed class Setup
 
     public ManualTime? Time { get; set; }
 
+    /// <summary>Whether the widget takes this computer for one it is written for.</summary>
+    public bool IsLinux { get; set; } = true;
+
     /// <summary>Ticks a machine as a host in the settings, which names its address.</summary>
     public void Tick(string machineId) => Prepare(settings => settings.Machines.Add(new MachineHost { MachineId = machineId, IsHost = true }));
 
@@ -292,7 +295,8 @@ internal sealed class Setup
             Network,
             Network,
             new StreamEmbedding(new Lazy<IWindowServer?>(() => Windows), Processes),
-            Time ?? TimeProvider.System));
+            Time ?? TimeProvider.System)
+        { IsLinux = IsLinux });
 
     /// <summary>A widget that has been started and has looked at the network.</summary>
     public async Task<MoonlightWidget> StartAsync()

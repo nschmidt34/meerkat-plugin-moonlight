@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Meerkat.Abstractions;
 using Meerkat.Plugins.Moonlight.Client;
 using Meerkat.Plugins.Moonlight.Embedding;
@@ -23,6 +24,9 @@ internal sealed record MoonlightEnvironment(
     StreamEmbedding Embedding,
     TimeProvider TimeProvider)
 {
+    /// <summary>Whether this is the system the widget is written for.</summary>
+    public bool IsLinux { get; init; } = OperatingSystem.IsLinux();
+
     public static MoonlightEnvironment OfThisComputer()
     {
         var programs = new ProgramRunner();
@@ -45,6 +49,7 @@ internal sealed record MoonlightEnvironment(
 public sealed class MoonlightWidget : IOverlayWidget
 {
     public const string WidgetId = "moonlight";
+    private const string NeedsLinux = "Moonlight works on Linux only: it finds the client, reads neighbours and holds the picture the way Linux does. It does nothing here.";
 
     private readonly HostMonitor _monitor;
     private readonly MoonlightController _controller;
@@ -52,8 +57,9 @@ public sealed class MoonlightWidget : IOverlayWidget
     private readonly MoonlightSettingsPage _settingsPage;
     private readonly IOverlayCommands _commands;
     private readonly List<IDisposable> _endOfProcess = [];
+    private readonly bool _isLinux;
     private bool _isRunning;
-    private MoonlightWidgetView? _view;
+    private Control? _view;
     private MoonlightHeaderView? _headerView;
 
     /// <summary>Meerkat creates the widget of a plugin with the services it offers; the rest is built here.</summary>
@@ -69,6 +75,7 @@ public sealed class MoonlightWidget : IOverlayWidget
         MachineRegistry machines,
         MoonlightEnvironment environment)
     {
+        _isLinux = environment.IsLinux;
         var settings = new MoonlightSettingsSource(settingsStore);
         var client = new MoonlightClient(environment.Programs, () => environment.FindMoonlight(settings.Current.ProgramPath));
         _monitor = new HostMonitor(settings, machines, environment.Probe, environment.Discovery, environment.Neighbors, environment.Resolver);
@@ -96,14 +103,20 @@ public sealed class MoonlightWidget : IOverlayWidget
 
     public string Icon => "";
 
-    public Control View => _view ??= new MoonlightWidgetView { DataContext = _viewModel };
+    public Control View => _view ??= _isLinux
+        ? new MoonlightWidgetView { DataContext = _viewModel }
+        : new TextBlock { Text = NeedsLinux, TextWrapping = TextWrapping.Wrap };
 
     public Control HeaderView => _headerView ??= new MoonlightHeaderView { DataContext = _viewModel };
 
+    Control? IOverlayWidget.HeaderView => _isLinux ? HeaderView : null;
+
     public IWidgetSettingsPage SettingsPage => _settingsPage;
 
+    IWidgetSettingsPage? IOverlayWidget.SettingsPage => _isLinux ? SettingsPage : null;
+
     /// <summary>Only a running stream is worth a place in the status bar; hosts that are off are nothing to report.</summary>
-    public WidgetStatus? Status => _viewModel.Status;
+    public WidgetStatus? Status => _isLinux ? _viewModel.Status : new WidgetStatus("Moonlight", "needs Linux", WidgetSeverity.Warning);
 
     internal MoonlightWidgetViewModel ViewModel => _viewModel;
 
@@ -116,6 +129,12 @@ public sealed class MoonlightWidget : IOverlayWidget
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        // Elsewhere the widget stays off: no host is looked for and nothing is offered for a machine.
+        if (!_isLinux)
+        {
+            return Task.CompletedTask;
+        }
+
         _isRunning = true;
         _viewModel.Start();
         WatchForTheEnd();

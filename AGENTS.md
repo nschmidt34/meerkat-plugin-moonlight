@@ -1,12 +1,14 @@
 # Notes for coding assistants
 
-This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat) on Linux. It needs the
-draft pull requests #50 and #60 there, neither merged; it was built against the branch
-`pr/10-machine-menu-entries-v2` of <https://github.com/nschmidt34/meerkat>, commit `c55bc43`. Meerkat
-loads the assembly from its plugins folder; every public class in it that implements `IOverlayWidget`
-becomes a widget. The contracts come from the source tree of Meerkat named by `MeerkatSource`; read
-its types instead of guessing them, and `docs/building-widgets.md` there for how they are meant to be
-used. See [README.md](README.md) for building and installing.
+This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat) 2.x. It is written for
+Linux; elsewhere the widget has to say so and do nothing. Meerkat loads the assembly from its plugins
+folder; every public class in it that implements `IOverlayWidget` becomes a widget. The contracts come as
+the packages `DominiqueBoerner.Meerkat.*` from nuget.org, or from the source tree named by `MeerkatSource`;
+read their types instead of guessing them, and `docs/building-widgets.md` of Meerkat for how they are meant
+to be used. See [README.md](README.md) for building and installing.
+`Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.xml` is what the plugin says about itself and its entry
+in the registry of Meerkat: keep it true. `Version` in the project is what a release tag `v…` has to name,
+see `.github/workflows/release.yml`.
 
 ## Commands
 

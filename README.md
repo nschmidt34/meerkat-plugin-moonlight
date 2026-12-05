@@ -26,6 +26,7 @@ separately. Product names belong to their owners.
 - While it is switched on, the Server widget offers "Stream …" for a machine that is a paired or not yet
   checked host: in the menu of its card, as "Stream from a server" in the action search, and on the card
   itself while the machine does not answer over SSH but Sunshine does.
+  This needs a Meerkat whose Server widget shows it, see [Requirements](#requirements).
 - A status chip shows while a stream started by the widget runs. There are no alerts: a host that is off
   is nothing to report.
 
@@ -72,12 +73,17 @@ stream) and `/proc/net/arp` (hardware addresses of neighbours, see
 
 ## Requirements
 
-- **Linux only.** There is no Windows view; the plugin does not load in the Windows app of Meerkat.
-- **A Meerkat build that contains the draft pull requests
-  [dominique-boerner/meerkat#50](https://github.com/dominique-boerner/meerkat/pull/50) (the Linux app) and
-  [#60](https://github.com/dominique-boerner/meerkat/pull/60) (actions for a machine, widget contracts 1.6).**
-  Neither is merged or part of any release. The contracts are not on nuget.org in that version, so the plugin
-  is built against the source tree itself.
+- **Meerkat 2.0.0 or later** (widget contracts 2.x); an earlier Meerkat does not load this plugin. The downloads of
+  Meerkat are for Windows; on Linux it is built from source, see [Install](#install).
+- **Linux only.** The plugin calls Linux directly: it looks for Moonlight where Linux packages put it, reads
+  `/proc`, signals the client with `kill` of the C library and holds the window of the stream through X11. Meerkat
+  on another system loads it as well; there the widget says that it needs Linux and does nothing.
+- **For what it offers on the Server tab, a Meerkat that shows it.** The plugin hands its actions for a machine to
+  Meerkat through the contracts 2.0, but the Server widget of Meerkat 2.0.0 does not show them yet. *Stream …* on
+  the Server tab, on the card of a machine and in the action search appear only with a Meerkat whose Server widget
+  does ([issue #46](https://github.com/dominique-boerner/meerkat/issues/46), [pull request
+  #60](https://github.com/dominique-boerner/meerkat/pull/60), not merged when this was written). The plugin's own
+  tab works without that.
 - The .NET 10 SDK.
 - On this computer:
   - Moonlight, written against 6.2.0. It is looked for as `moonlight` or `moonlight-qt` in `PATH`, as the
@@ -90,46 +96,39 @@ stream) and `/proc/net/arp` (hardware addresses of neighbours, see
 
 ## Build
 
-From a clean clone, with both repositories side by side:
+The contracts of Meerkat come as packages from nuget.org, so this repository is all it takes:
 
 ```sh
-git clone --branch pr/10-machine-menu-entries-v2 https://github.com/nschmidt34/meerkat.git
-git clone https://github.com/nschmidt34/meerkat-plugin-moonlight.git meerkat-plugin-moonlight
+git clone https://github.com/nschmidt34/meerkat-plugin-moonlight.git
 cd meerkat-plugin-moonlight
 dotnet test Meerkat.Plugins.Moonlight.slnx -c Release
 ```
 
-The last argument of `git clone` names the folder. The
-plugin was built against commit `c55bc43` of that branch. The branch belongs to open draft pull requests: it
-may be rebased, or disappear once they are merged or closed.
-
-The property `MeerkatSource` names the Meerkat tree; without it, the folder `meerkat` next to this repository
-is used. For a tree elsewhere, pass `-p:MeerkatSource=/path/to/meerkat`, or put a file `Local.props` next to
-this README (kept out of git):
+To build against a source tree of Meerkat instead, give `-p:MeerkatSource=/full/path/to/meerkat`, or put a file
+`Local.props` next to this README (kept out of git):
 
 ```xml
 <Project>
   <PropertyGroup>
-    <MeerkatSource>/path/to/meerkat</MeerkatSource>
+    <MeerkatSource>/full/path/to/meerkat</MeerkatSource>
   </PropertyGroup>
 </Project>
 ```
 
 ## Install
 
-First get Meerkat itself from that tree, unless you already run a build that has what is needed:
+Meerkat itself, if you do not run it yet (the SDK it asks for is 10.0.404 or later):
 
 ```sh
-cd meerkat
-linux/publish.sh
-linux/artifacts/publish/linux-x64/install.sh
-cd ..
+git clone --branch v2.0.0 https://github.com/dominique-boerner/meerkat.git
+dotnet publish meerkat/src/Meerkat.App -c Release -o ~/meerkat-app
+~/meerkat-app/Meerkat
 ```
 
-Then quit Meerkat (its tray menu, or `meerkat quit`), install the plugin, and start Meerkat again:
+Then quit Meerkat (its tray menu, or `~/meerkat-app/Meerkat quit`), install the plugin from the folder of this
+repository, and start Meerkat again:
 
 ```sh
-cd meerkat-plugin-moonlight
 dotnet build Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj -c Release -t:InstallPlugin
 ```
 
@@ -267,14 +266,23 @@ paired and its app names. No password, PIN or key.
 
 ## What is tested and what is not
 
+**Since the move to Meerkat 2.0.0** only this was done: the automated tests, against the packages of nuget.org
+and against the source of Meerkat, and a trial on a virtual X server (Xvfb with openbox, not a real desktop):
+the plugin, packed as a release packs it, was loaded by Meerkat built from the tag `v2.0.0` with an empty home
+folder, was listed as active on the *Plugins* page and showed its tab. In that run the plugin also streamed from
+a stand-in for Moonlight and a made-up host: the picture was held in the tab (also with the interface scaled to
+150 %), a key and a click reached it, and switching tabs, hiding the panel, pop out, back into the tab and
+disconnect did what they should. There was no compositor, no Wayland and no real Moonlight or Sunshine. It was
+never built into or run in Meerkat on Windows. **Any real use described below was before the move**, with a
+build against the draft pull requests that led to Meerkat's Linux app.
+
 **Automated tests** use stand-ins: a made-up Moonlight, network and X server inside the test process, small
 HTTP and UDP responders and shell scripts on this computer. They need no display, no Moonlight and no
 Sunshine.
 
-**Real use**, on one computer with KDE Plasma on Wayland, with a private build of Meerkat that contains more
-than the branch named above (not with the public branch itself), Moonlight 6.2.0 as a snap, and a Windows PC
-running Sunshine: the stream inside the tab worked, with picture, mouse, keyboard, sound, pop out and back,
-hiding the panel, switching tabs and disconnect.
+**Real use**, on one computer with KDE Plasma on Wayland, with a private build of that draft with further
+changes, Moonlight 6.2.0 as a snap, and a Windows PC running Sunshine: the stream inside the tab worked, with
+picture, mouse, keyboard, sound, pop out and back, hiding the panel, switching tabs and disconnect.
 
 **Never tried on real hardware:** everything else, among it the consent before Moonlight is asked about a
 host, which came after that use and is covered by the automated tests only. In particular other desktops than KDE Plasma on Wayland
