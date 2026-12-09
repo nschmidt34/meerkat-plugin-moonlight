@@ -142,7 +142,7 @@ internal sealed class FakeMoonlight : IProgramRunner
 
     public List<FakeProgram> Started { get; } = [];
 
-    public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null)
     {
         Listed.Add(arguments);
         return Task.FromResult(Paired.Contains(arguments[1])

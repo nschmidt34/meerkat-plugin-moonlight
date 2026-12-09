@@ -39,6 +39,10 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
     // Moonlight itself looks for a host for 30 seconds, and a snap takes a while to start.
     private static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(60);
 
+    // Moonlight on Windows prints the list and then does not end (it waits for pictures of the apps); this much
+    // silence after the list is taken as its end.
+    private static readonly TimeSpan ListQuiet = TimeSpan.FromSeconds(4);
+
     public bool IsAvailable => program() is not null;
 
     public static string NewPin() => RandomNumberGenerator.GetInt32(10_000).ToString("D4", CultureInfo.InvariantCulture);
@@ -53,11 +57,16 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
         ProgramResult result;
         try
         {
-            result = await runner.RunAsync(moonlight, ["list", host.Text, "--csv"], ListTimeout, cancellationToken);
+            result = await runner.RunAsync(moonlight, ["list", host.Text, "--csv"], ListTimeout, cancellationToken, ListQuiet);
         }
         catch (Exception exception) when (exception is Win32Exception or IOException)
         {
             return AppList.Because(AppListOutcome.Failed, $"Moonlight could not be started: {exception.Message}");
+        }
+
+        if (result.TimedOut && ParseApps(result.Output) is { Count: > 0 } printed)
+        {
+            return new AppList(AppListOutcome.Listed, printed);
         }
 
         if (result.TimedOut)

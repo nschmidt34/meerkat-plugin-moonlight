@@ -29,7 +29,16 @@ public interface IRunningProgram
 public interface IProgramRunner
 {
     /// <summary>Runs a program that ends by itself and collects what it says.</summary>
-    Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken);
+    /// <param name="program">The program to run.</param>
+    /// <param name="arguments">Its arguments.</param>
+    /// <param name="timeout">How long to wait for it to end; then it is killed and the result says <c>TimedOut</c>, with what it had said so far.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="quietAfterOutput">
+    /// For a program that prints its answer and then does not end (Moonlight on Windows does that for
+    /// <c>list</c>): once it has said something and then said nothing for this long, it is killed and the result
+    /// says <c>TimedOut</c>, with its output.
+    /// </param>
+    Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null);
 
     /// <summary>Starts a program with a window of its own, which goes on when Meerkat quits.</summary>
     /// <param name="program">The program to start.</param>
@@ -43,7 +52,7 @@ public sealed class ProgramRunner : IProgramRunner
 {
     private const int MaxOutput = 256 * 1024;
 
-    public async Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null)
     {
         var start = StartInfo(program, arguments);
         start.RedirectStandardOutput = true;
@@ -57,18 +66,38 @@ public sealed class ProgramRunner : IProgramRunner
         process.StandardInput.Close();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cancellation.CancelAfter(timeout);
-        var output = ReadAsync(process.StandardOutput, cancellation.Token);
-        var error = ReadAsync(process.StandardError, cancellation.Token);
+        var output = new Collected();
+        var error = new Collected();
+        var reading = Task.WhenAll(
+            ReadAsync(process.StandardOutput, output, cancellation.Token),
+            ReadAsync(process.StandardError, error, cancellation.Token));
         try
         {
-            await process.WaitForExitAsync(cancellation.Token).ConfigureAwait(false);
-            return new ProgramResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+            var exited = process.WaitForExitAsync(cancellation.Token);
+            if (quietAfterOutput is { } quiet)
+            {
+                while (!exited.IsCompleted)
+                {
+                    await Task.WhenAny(exited, Task.Delay(TimeSpan.FromMilliseconds(250), cancellation.Token)).ConfigureAwait(false);
+                    if (!exited.IsCompleted && output.QuietFor() >= quiet)
+                    {
+                        Kill(process);
+                        await reading.ConfigureAwait(false);
+                        return new ProgramResult(-1, output.Text, error.Text, TimedOut: true);
+                    }
+                }
+            }
+
+            await exited.ConfigureAwait(false);
+            await reading.ConfigureAwait(false);
+            return new ProgramResult(process.ExitCode, output.Text, error.Text);
         }
         catch (OperationCanceledException)
         {
             Kill(process);
             cancellationToken.ThrowIfCancellationRequested();
-            return new ProgramResult(-1, string.Empty, string.Empty, TimedOut: true);
+            await reading.ConfigureAwait(false);
+            return new ProgramResult(-1, output.Text, error.Text, TimedOut: true);
         }
     }
 
@@ -104,18 +133,68 @@ public sealed class ProgramRunner : IProgramRunner
         return start;
     }
 
-    // Read to the end, so that a talkative program is not held up, but only so much of it is kept.
-    private static async Task<string> ReadAsync(StreamReader reader, CancellationToken cancellationToken)
+    // Read to the end, so that a talkative program is not held up, but only so much of it is kept. When the
+    // wait is called off, what was read so far stays in the collection.
+    private static async Task ReadAsync(StreamReader reader, Collected collected, CancellationToken cancellationToken)
     {
-        var text = new StringBuilder();
         var buffer = new char[4096];
-        int read;
-        while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+        try
         {
-            text.Append(buffer, 0, Math.Min(read, MaxOutput - text.Length));
+            int read;
+            while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                collected.Add(buffer, read, MaxOutput);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller reports what there is.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The process was killed and its pipe closed.
+        }
+        catch (IOException)
+        {
+            // Likewise.
+        }
+    }
+
+    /// <summary>The text a program has printed so far, and when it last printed.</summary>
+    private sealed class Collected
+    {
+        private readonly StringBuilder _text = new();
+        private readonly object _lock = new();
+        private long _lastTicks;
+
+        public string Text
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _text.ToString();
+                }
+            }
         }
 
-        return text.ToString();
+        public void Add(char[] buffer, int count, int limit)
+        {
+            lock (_lock)
+            {
+                _text.Append(buffer, 0, Math.Min(count, Math.Max(0, limit - _text.Length)));
+                _lastTicks = Environment.TickCount64;
+            }
+        }
+
+        /// <summary>How long nothing came in; zero as long as nothing has come in at all.</summary>
+        public TimeSpan QuietFor()
+        {
+            lock (_lock)
+            {
+                return _lastTicks == 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(Environment.TickCount64 - _lastTicks);
+            }
+        }
     }
 
     private static void Kill(Process process)

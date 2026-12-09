@@ -141,6 +141,19 @@ public class ClientTests
     }
 
     [Fact]
+    public async Task List_TakesTheListOfAMoonlightThatDoesNotEnd()
+    {
+        var host = HostAddress.TryParse("tower")!;
+        var printed = "Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL\n\"Desktop\",881448767,false,false,false,false,\"qrc:/res/no_app_image.png\"\n";
+        var client = new MoonlightClient(new Answering(new ProgramResult(-1, printed, string.Empty, TimedOut: true)), () => "moonlight.exe");
+
+        var apps = await client.ListAsync(host, CancellationToken.None);
+
+        Assert.Equal(AppListOutcome.Listed, apps.Outcome);
+        Assert.Equal("Desktop", apps.Apps.Single().Name);
+    }
+
+    [Fact]
     public async Task Commands_ArePassedAsSingleArguments()
     {
         var moonlight = new FakeMoonlight();
@@ -165,7 +178,7 @@ public class ClientTests
 
     private sealed class Answering(ProgramResult result) : IProgramRunner
     {
-        public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken) =>
+        public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null) =>
             Task.FromResult(result);
 
         public IRunningProgram Start(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string?>? environment = null) => throw new NotSupportedException();
