@@ -3,35 +3,30 @@ using Meerkat.Plugins.Moonlight.Hosts;
 
 namespace Meerkat.Plugins.Moonlight.Tests;
 
-/// <summary>Real processes: a script stands in for Moonlight and writes down what it was given.</summary>
-[System.Runtime.Versioning.SupportedOSPlatform("linux")]
+/// <summary>Real processes: a stand-in program takes the place of Moonlight and writes down what it was given.</summary>
 public sealed class ProgramTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("moonlight-test-").FullName;
     private readonly string _program;
 
-    public ProgramTests()
+    public ProgramTests() => _program = TestTool.CopyTo(_folder, "moonlight");
+
+    public void Dispose()
     {
-        _program = Path.Combine(_folder, "moonlight");
-        File.WriteAllText(_program, """
-            #!/bin/sh
-            printf '%s\n' "$@" >> "$0.arguments"
-            case "$1:$2" in
-              list:paired)
-                echo 'Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL'
-                echo '"Desktop",1,false,false,false,false,"file:/a.png"' ;;
-              list:slow) exec sleep 30 ;;
-              list:chatty) head -c 2000000 /dev/zero | tr '\0' a; head -c 2000000 /dev/zero | tr '\0' b >&2 ;;
-              list:*) echo "Computer $2 has not been paired." >&2; exit 255 ;;
-              stream:*) exit 3 ;;
-              pair:*) exec sleep 30 ;;
-            esac
-
-            """.ReplaceLineEndings("\n"));
-        File.SetUnixFileMode(_program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        // A program that is still ending holds its file for a moment on Windows.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(_folder, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private string[] Arguments => File.ReadAllLines(_program + ".arguments");
 
@@ -90,12 +85,11 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public async Task Stream_ForTheTabGetsTheVariablesForTheXServer()
     {
-        File.WriteAllText(_program, "#!/bin/sh\nenv > \"$0.environment\"\n");
         Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", "wayland-7");
         try
         {
             var program = Client.Stream(HostAddress.TryParse("tower")!, "Desktop", new StreamSettings(), inTab: true);
-            Assert.Equal(0, await program.Exited.WaitAsync(TimeSpan.FromSeconds(20)));
+            Assert.Equal(3, await program.Exited.WaitAsync(TimeSpan.FromSeconds(20)));
         }
         finally
         {
@@ -107,7 +101,26 @@ public sealed class ProgramTests : IDisposable
         Assert.Contains("SDL_VIDEO_DRIVER=x11", environment);
         Assert.Contains("QT_QPA_PLATFORM=xcb", environment);
         Assert.DoesNotContain(environment, line => line.StartsWith("WAYLAND_DISPLAY=", StringComparison.Ordinal));
-        Assert.Contains(environment, line => line.StartsWith("PATH=", StringComparison.Ordinal));
+        Assert.Contains(environment, line => line.StartsWith("PATH=", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Stream_NotForTheTabLeavesTheEnvironmentAlone()
+    {
+        Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", "wayland-7");
+        try
+        {
+            var program = Client.Stream(HostAddress.TryParse("tower")!, "Desktop", new StreamSettings());
+            Assert.Equal(3, await program.Exited.WaitAsync(TimeSpan.FromSeconds(20)));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", null);
+        }
+
+        var environment = File.ReadAllLines(_program + ".environment");
+        Assert.Contains("WAYLAND_DISPLAY=wayland-7", environment);
+        Assert.DoesNotContain(environment, line => line.StartsWith("SDL_VIDEODRIVER=", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -118,20 +131,68 @@ public sealed class ProgramTests : IDisposable
 
         program.Terminate();
 
-        // 128 and the number of SIGTERM: ended by the signal, not killed.
-        Assert.Equal(143, await program.Exited.WaitAsync(TimeSpan.FromSeconds(10)));
+        if (OperatingSystem.IsWindows())
+        {
+            // Windows asks a program to end by closing its window, and this one has none: it goes on, and
+            // what is left to end it is Kill, which the controller does after a grace period.
+            await Task.Delay(300);
+            Assert.False(program.Exited.IsCompleted);
+            program.Kill();
+            Assert.NotEqual(0, await program.Exited.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        else
+        {
+            // 128 and the number of SIGTERM: ended by the signal, not killed.
+            Assert.Equal(143, await program.Exited.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+
         program.Terminate();
+        program.Kill();
     }
 
     [Fact]
     public void Locator_TakesTheEnteredPathOrLooksForTheProgram()
     {
+        var nowhere = Path.Combine(Path.GetTempPath(), "moonlight-nowhere-" + Guid.NewGuid().ToString("N"));
+
         Assert.Equal(_program, MoonlightLocator.Find(null, searchPath: $"relative{Path.PathSeparator}{_folder}"));
         Assert.Equal(_program, MoonlightLocator.Find(_program, searchPath: string.Empty));
-        Assert.Null(MoonlightLocator.Find(null, searchPath: "/nowhere"));
+        Assert.Null(MoonlightLocator.Find(null, searchPath: nowhere));
+        Assert.Null(MoonlightLocator.Find(null, searchPath: string.Empty));
 
         // An entered path is used and nothing else, and it has to be a full one.
         Assert.Null(MoonlightLocator.Find("moonlight", searchPath: _folder));
         Assert.Null(MoonlightLocator.Find(_program + "-gone", searchPath: _folder));
+    }
+
+    [Fact]
+    public void Locator_FindsTheProgramUnderTheNameOfItsSystem()
+    {
+        var other = Path.Combine(_folder, "other");
+        var qt = TestTool.CopyTo(other, "moonlight-qt");
+
+        // "moonlight-qt" is the name some packages use; on Windows the ending of a program is added.
+        Assert.Equal(qt, MoonlightLocator.Find(null, searchPath: other));
+
+        // Where both are, "moonlight" comes first.
+        TestTool.CopyTo(_folder, "moonlight-qt");
+        Assert.Equal(_program, MoonlightLocator.Find(null, searchPath: _folder));
+    }
+
+    [Fact]
+    public void Locator_TakesNoScriptOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // cmd.exe would read the arguments of a script once more, which is a shell.
+        var scripts = Path.Combine(_folder, "scripts");
+        Directory.CreateDirectory(scripts);
+        File.WriteAllText(Path.Combine(scripts, "moonlight.cmd"), "@echo off\r\n");
+        File.WriteAllText(Path.Combine(scripts, "moonlight.bat"), "@echo off\r\n");
+
+        Assert.Null(MoonlightLocator.Find(null, searchPath: scripts));
     }
 }
