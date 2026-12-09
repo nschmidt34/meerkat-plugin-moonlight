@@ -48,10 +48,10 @@ separately. Product names belong to their owners.
 - It starts Moonlight (`list`, `pair`, `stream`, `quit`). `moonlight list` runs **by itself**, once for a
   host that answers while the tab is shown and was never asked about, but only where you named its address or
   allowed it, see [Which hosts Moonlight is asked about](#which-hosts-moonlight-is-asked-about).
-- It moves the window of the stream into Meerkat's panel and back (X11), and starts Moonlight as an X11
-  program for that.
+- On Linux with an X server it moves the window of the stream into Meerkat's panel and back (X11), and
+  starts Moonlight as an X11 program for that. On Windows the stream is in a window of Moonlight's own.
 - **Disconnect** closes the Moonlight window of the stream; if Moonlight does not end, it is sent a
-  termination signal and after that killed. **Cancel** while pairing kills the pairing Moonlight.
+  termination signal (on Windows it is asked by closing its window only) and after that killed. **Cancel** while pairing kills the pairing Moonlight.
 - It writes its settings into the settings file of Meerkat, see [What is stored](#what-is-stored).
 - It runs `ssh -G <alias>` for a shared machine whose address no name service knows. That connects nowhere,
   but `ssh` evaluates your SSH configuration, including any `Match exec` command in it.
@@ -69,15 +69,19 @@ fails, its error message. Keys and certificates stay with Moonlight.
 
 Besides that it reads `/proc/<pid>/stat` and `/proc/<pid>/comm` (to find the window that belongs to the
 stream) and `/proc/net/arp` (hardware addresses of neighbours, see
-[A computer with two systems](#a-computer-with-two-systems)).
+[A computer with two systems](#a-computer-with-two-systems)). On Windows it asks the system for the same
+through its list of processes (the one Task Manager shows) and the ARP table of its IP Helper (IPv4 only,
+what `arp -a` shows), with no helper program.
 
 ## Requirements
 
 - **Meerkat 2.0.0 or later** (widget contracts 2.x); an earlier Meerkat does not load this plugin. The downloads of
   Meerkat are for Windows; on Linux it is built from source, see [Install](#install).
-- **Linux only.** The plugin calls Linux directly: it looks for Moonlight where Linux packages put it, reads
-  `/proc`, signals the client with `kill` of the C library and holds the window of the stream through X11. Meerkat
-  on another system loads it as well; there the widget says that it needs Linux and does nothing.
+- **Linux or Windows**, from one build. Where the systems differ the plugin asks at run time: it looks for
+  Moonlight where the packages of that system put it and reads the process list and the neighbour table in the
+  way of that system. Only the picture in the tab is Linux and X11 only; on Windows every stream is shown in a
+  window of Moonlight's own, which the settings say. Meerkat on another system (macOS) loads the plugin
+  as well, but it is not meant for it and was not looked at there.
 - **For what it offers on the Server tab, a Meerkat that shows it.** The plugin hands its actions for a machine to
   Meerkat through the contracts 2.0, but the Server widget of Meerkat 2.0.0 does not show them yet. *Stream …* on
   the Server tab, on the card of a machine and in the action search appear only with a Meerkat whose Server widget
@@ -87,8 +91,12 @@ stream) and `/proc/net/arp` (hardware addresses of neighbours, see
 - The .NET 10 SDK.
 - On this computer:
   - Moonlight, written against 6.2.0. It is looked for as `moonlight` or `moonlight-qt` in `PATH`, as the
-    snap and as the flatpak; the settings take a full path instead.
-  - For the picture in the tab, Meerkat on an X server or XWayland, with `libxcb` and `libxcb-xfixes`.
+    snap and as the flatpak on Linux, and on Windows as `moonlight.exe` or `moonlight-qt.exe` in `PATH` and as
+    `Moonlight.exe` in the folder `Moonlight Game Streaming` of the program files; the settings take a full
+    path instead. On Windows only a program is started, never a script (`.cmd`, `.bat`): cmd.exe would read its
+    arguments once more, and that is a shell.
+  - For the picture in the tab (Linux only), Meerkat on an X server or XWayland, with `libxcb` and
+    `libxcb-xfixes`.
   - `ssh` (OpenSSH client), only to follow aliases of your SSH configuration.
   - A web browser for Sunshine's PIN page.
 - On the hosts: Sunshine. Nothing else has to be installed there, and no service is added anywhere.
@@ -133,7 +141,8 @@ dotnet build Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj -c Relea
 ```
 
 This replaces the folder `~/.local/share/Meerkat/plugins/Meerkat.Plugins.Moonlight` (below `$XDG_DATA_HOME` where that
-is set), or the folder of that name below `-p:PluginsDirectory=…`. To remove the plugin, delete the folder.
+is set), on Windows the folder `%LOCALAPPDATA%\Meerkat\plugins\Meerkat.Plugins.Moonlight`, or the folder of that
+name below `-p:PluginsDirectory=…`. To remove the plugin, delete the folder.
 
 **No approval step.** Meerkat loads plugins from that folder **without asking**.
 
@@ -142,7 +151,9 @@ each other. Read the code, or trust whoever you got it from.
 
 ## The picture in the tab
 
-On by default where Meerkat runs on an X server, which it does on a Wayland desktop too (XWayland). Choose
+**Linux only.** On by default where Meerkat runs on an X server, which it does on a Wayland desktop too
+(XWayland). On Windows there is no such view yet: the stream is always shown in a window of Moonlight's own,
+the settings say so, and nothing else is different. Choose
 *In a window of its own* under *Picture* in the settings, for all hosts or one, to have it as before.
 
 - The picture keeps its shape and is as large as the panel allows; drag the edge of the panel to make it
@@ -272,12 +283,14 @@ the plugin, packed as a release packs it, was loaded by Meerkat built from the t
 folder, was listed as active on the *Plugins* page and showed its tab. In that run the plugin also streamed from
 a stand-in for Moonlight and a made-up host: the picture was held in the tab (also with the interface scaled to
 150 %), a key and a click reached it, and switching tabs, hiding the panel, pop out, back into the tab and
-disconnect did what they should. There was no compositor, no Wayland and no real Moonlight or Sunshine. It was
-never built into or run in Meerkat on Windows. **Any real use described below was before the move**, with a
+disconnect did what they should. There was no compositor, no Wayland and no real Moonlight or Sunshine. The
+automated tests also run on Windows; the plugin was never built into or run in Meerkat on Windows, and
+Moonlight was never started there by it. **Any real use described below was before the move**, with a
 build against the draft pull requests that led to Meerkat's Linux app.
 
 **Automated tests** use stand-ins: a made-up Moonlight, network and X server inside the test process, small
-HTTP and UDP responders and shell scripts on this computer. They need no display, no Moonlight and no
+HTTP and UDP responders and a small program of their own (`tests/Meerkat.Plugins.Moonlight.TestTool`) that
+stands in for Moonlight where a test starts a real process, the same on Linux and Windows. They need no display, no Moonlight and no
 Sunshine.
 
 **Real use**, on one computer with KDE Plasma on Wayland, with a private build of that draft with further
@@ -288,7 +301,9 @@ picture, mouse, keyboard, sound, pop out and back, hiding the panel, switching t
 host, which came after that use and is covered by the automated tests only. In particular other desktops than KDE Plasma on Wayland
 (including a plain X11 session), pairing beyond what that use needed, Moonlight as a flatpak, a distribution
 package or in any other packaging than the snap of version 6.2.0, hosts running another system than Windows,
-and recognising a computer with two systems.
+recognising a computer with two systems, and everything on Windows as the client: finding Moonlight there,
+asking it to end, and reading its process list and neighbour table, which the automated tests cover with
+made-up data and a stand-in program only.
 
 ### Tests on an X server
 

@@ -6,6 +6,7 @@
   <Description>Finds Sunshine hosts, pairs and streams with the Moonlight client of this computer, with the picture inside the tab.</Description>
   <Repository>https://github.com/nschmidt34/meerkat-plugin-moonlight</Repository>
   <Platforms>
+    <Platform>windows</Platform>
     <Platform>linux</Platform>
   </Platforms>
   <Contracts>2</Contracts>

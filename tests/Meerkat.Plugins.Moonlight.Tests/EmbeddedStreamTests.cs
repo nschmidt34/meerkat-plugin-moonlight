@@ -109,6 +109,59 @@ public class EmbeddedStreamTests
         await widget.StopAsync(CancellationToken.None);
     });
 
+    // Where Meerkat does not run on an X server, as on Windows, the picture is always in a window of Moonlight:
+    // the stream is started as before, without anything of the X server, and nothing is said to be wrong.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public Task Stream_WhereThereIsNoXServerIsInAWindowOfItsOwn(bool? showInTab) => Headless.Run(async () =>
+    {
+        var setup = new Setup(Setup.Machine("tower", Address));
+        setup.Tick("tower");
+        setup.Network.Up(Address, "uid-1", "TOWER");
+        setup.Moonlight.Paired.Add(Address);
+        setup.Settings(settings => settings.Defaults = new() { ShowInTab = showInTab });
+        var widget = await setup.StartAsync();
+        await widget.Controller.CheckPairingAsync(CancellationToken.None);
+
+        Assert.Null(widget.Controller.StartStream(Key, "Desktop"));
+
+        Assert.Equal(["stream", Address, "Desktop"], setup.Moonlight.Started.Single().Arguments);
+        Assert.Null(setup.Moonlight.Started.Single().Environment);
+        Assert.Null(widget.Controller.Picture);
+        Assert.NotNull(widget.Controller.Stream);
+        Assert.Null(widget.Controller.NoticeFor(Key));
+        await widget.StopAsync(CancellationToken.None);
+    });
+
+    // On Windows there is no X server: the real embedding has to say so, and the stream goes on in a window
+    // of its own, with the real list of processes at hand.
+    [Fact]
+    public Task Stream_OnWindowsIsInAWindowOfItsOwn() => Headless.Run(async () =>
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var embedding = StreamEmbedding.OfThisComputer();
+        Assert.Null(embedding.Windows.Value);
+        var setup = new Setup(Setup.Machine("tower", Address)) { Embedding = embedding };
+        setup.Tick("tower");
+        setup.Network.Up(Address, "uid-1", "TOWER");
+        setup.Moonlight.Paired.Add(Address);
+        var widget = await setup.StartAsync();
+        await widget.Controller.CheckPairingAsync(CancellationToken.None);
+
+        Assert.Null(widget.Controller.StartStream(Key, "Desktop"));
+
+        Assert.Equal(["stream", Address, "Desktop"], setup.Moonlight.Started.Single().Arguments);
+        Assert.Null(widget.Controller.Picture);
+        var page = (MoonlightSettingsPageViewModel)widget.SettingsPage.CreateView().DataContext!;
+        Assert.Equal("In a window of its own", page.Defaults.Place.Options[0].Label);
+        await widget.StopAsync(CancellationToken.None);
+    });
+
     [Fact]
     public Task Stream_KeepsOneHolderForAllItsStreams() => Headless.Run(async () =>
     {

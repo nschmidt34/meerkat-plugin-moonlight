@@ -254,10 +254,10 @@ internal sealed class Setup
 
     public FakeProcesses Processes { get; } = new();
 
-    public ManualTime? Time { get; set; }
+    /// <summary>What puts a picture into the tab; the fake X server and processes unless a test brings the real ones.</summary>
+    public StreamEmbedding? Embedding { get; set; }
 
-    /// <summary>Whether the widget takes this computer for one it is written for.</summary>
-    public bool IsLinux { get; set; } = true;
+    public ManualTime? Time { get; set; }
 
     /// <summary>Ticks a machine as a host in the settings, which names its address.</summary>
     public void Tick(string machineId) => Prepare(settings => settings.Machines.Add(new MachineHost { MachineId = machineId, IsHost = true }));
@@ -294,9 +294,8 @@ internal sealed class Setup
             Network,
             Network,
             Network,
-            new StreamEmbedding(new Lazy<IWindowServer?>(() => Windows), Processes),
-            Time ?? TimeProvider.System)
-        { IsLinux = IsLinux });
+            Embedding ?? new StreamEmbedding(new Lazy<IWindowServer?>(() => Windows), Processes),
+            Time ?? TimeProvider.System));
 
     /// <summary>A widget that has been started and has looked at the network.</summary>
     public async Task<MoonlightWidget> StartAsync()
