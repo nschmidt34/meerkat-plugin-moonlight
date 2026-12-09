@@ -284,7 +284,7 @@ folder, was listed as active on the *Plugins* page and showed its tab. In that r
 a stand-in for Moonlight and a made-up host: the picture was held in the tab (also with the interface scaled to
 150 %), a key and a click reached it, and switching tabs, hiding the panel, pop out, back into the tab and
 disconnect did what they should. There was no compositor, no Wayland and no real Moonlight or Sunshine. The
-automated tests also run on Windows; the plugin was never built into or run in Meerkat on Windows, and
+automated tests also run on Windows; the plugin, built from this source, was loaded by Meerkat 2.7.0 on Windows and showed its tab (it found a host and said that Moonlight is not installed there), and
 Moonlight was never started there by it. **Any real use described below was before the move**, with a
 build against the draft pull requests that led to Meerkat's Linux app.
 
