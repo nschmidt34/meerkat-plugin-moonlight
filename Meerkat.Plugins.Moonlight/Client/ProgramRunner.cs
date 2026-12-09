@@ -16,7 +16,10 @@ public interface IRunningProgram
     /// <summary>Completes with the exit code once the program has ended.</summary>
     Task<int> Exited { get; }
 
-    /// <summary>Asks the program to end, which lets it close what it has open.</summary>
+    /// <summary>
+    /// Asks the program to end, which lets it close what it has open: SIGTERM, or on Windows the close of its
+    /// window. It may not end for that; <see cref="Kill"/> makes it.
+    /// </summary>
     void Terminate();
 
     void Kill();
@@ -150,9 +153,28 @@ public sealed class ProgramRunner : IProgramRunner
         public void Terminate()
         {
             // Not once the end was seen: the number may be that of another process by then.
-            if (!Exited.IsCompleted && !_process.HasExited)
+            if (Exited.IsCompleted)
             {
-                _ = SendSignal(Id, SigTerm);
+                return;
+            }
+
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    // What the close button of its window does. A program without a window is not asked: Windows
+                    // has no signal for it, and Kill is what is left.
+                    _process.Refresh();
+                    _ = _process.CloseMainWindow();
+                }
+                else if (!_process.HasExited)
+                {
+                    _ = SendSignal(Id, SigTerm);
+                }
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+            {
+                // It ended in the meantime.
             }
         }
 

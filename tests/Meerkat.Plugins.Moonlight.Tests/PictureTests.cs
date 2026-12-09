@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Meerkat.Plugins.Moonlight.Embedding;
 
 namespace Meerkat.Plugins.Moonlight.Tests;
@@ -311,18 +312,57 @@ public class PictureTests
     }
 
     [Fact]
-    public void ProcessTree_ReadsTheProcessesOfThisComputer()
+    public void ProcessTree_ReadsTheParentFromTheLineOfTheKernel()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
+        Assert.Equal(1, ProcessTree.ParentFromStat("4242 (moonlight) S 1 4242 4242 0 -1"));
+        // The name may hold spaces and brackets of its own.
+        Assert.Equal(77, ProcessTree.ParentFromStat("4242 (Web Content) (x) S 77 4242 4242 0 -1"));
+        Assert.Null(ProcessTree.ParentFromStat(null));
+        Assert.Null(ProcessTree.ParentFromStat("4242 (moonlight)"));
+        Assert.Null(ProcessTree.ParentFromStat("4242 (moonlight) S many"));
+    }
 
+    [Fact]
+    public async Task ProcessTree_ReadsTheProcessesOfThisComputer()
+    {
         var processes = new ProcessTree();
+        using var started = Process.Start(new ProcessStartInfo(TestTool.Path, ["children"]) { UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            // The program says the number of the one it started, which is a child of it in turn.
+            var child = int.Parse((await started.StandardOutput.ReadLineAsync())!, System.Globalization.CultureInfo.InvariantCulture);
 
-        Assert.True(processes.ParentOf(Environment.ProcessId) > 0);
-        Assert.NotNull(processes.NameOf(Environment.ProcessId));
-        Assert.Null(processes.ParentOf(int.MaxValue));
-        Assert.Null(processes.NameOf(int.MaxValue));
+            Assert.Equal(Environment.ProcessId, processes.ParentOf(started.Id));
+            Assert.Equal(started.Id, processes.ParentOf(child));
+            Assert.StartsWith("Meerkat.Plugins", processes.NameOf(child), StringComparison.Ordinal);
+            Assert.True(processes.ParentOf(Environment.ProcessId) > 0);
+            Assert.NotNull(processes.NameOf(Environment.ProcessId));
+            Assert.Null(processes.ParentOf(int.MaxValue));
+            Assert.Null(processes.NameOf(int.MaxValue));
+        }
+        finally
+        {
+            started.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact]
+    public async Task ProcessTree_LetsTheFinderRecognizeAWindowOfAGrandchild()
+    {
+        using var started = Process.Start(new ProcessStartInfo(TestTool.Path, ["children"]) { UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            var child = int.Parse((await started.StandardOutput.ReadLineAsync())!, System.Globalization.CultureInfo.InvariantCulture);
+            var windows = new FakeWindows();
+            var window = windows.Add(Title, child);
+
+            var found = new StreamWindowFinder(windows, new ProcessTree(), started.Id, []).Find();
+
+            Assert.Equal(window.Id, found?.Window);
+        }
+        finally
+        {
+            started.Kill(entireProcessTree: true);
+        }
     }
 }

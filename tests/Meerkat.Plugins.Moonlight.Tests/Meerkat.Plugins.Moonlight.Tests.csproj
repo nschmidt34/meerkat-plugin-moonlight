@@ -24,5 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj" />
+    <!-- The stand-in program that the tests of the runner start; built next to the tests. -->
+    <ProjectReference Include="../Meerkat.Plugins.Moonlight.TestTool/Meerkat.Plugins.Moonlight.TestTool.csproj" />
   </ItemGroup>
 </Project>

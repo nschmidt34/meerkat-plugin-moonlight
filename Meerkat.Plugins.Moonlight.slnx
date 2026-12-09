@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj" />
+  <Project Path="tests/Meerkat.Plugins.Moonlight.TestTool/Meerkat.Plugins.Moonlight.TestTool.csproj" />
   <Project Path="tests/Meerkat.Plugins.Moonlight.Tests/Meerkat.Plugins.Moonlight.Tests.csproj" />
 </Solution>

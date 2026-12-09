@@ -1,9 +1,9 @@
 # Notes for coding assistants
 
-This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat) 2.x. It is written for
-Linux; elsewhere the widget has to say so and do nothing. Meerkat loads the assembly from its plugins
-folder; every public class in it that implements `IOverlayWidget` becomes a widget. The contracts come as
-the packages `DominiqueBoerner.Meerkat.*` from nuget.org, or from the source tree named by `MeerkatSource`;
+This project is a plugin for [Meerkat](https://github.com/dominique-boerner/meerkat) 2.x on Linux and Windows,
+from one code base: no `#if`; where the systems differ, `OperatingSystem.IsWindows()` decides at run time.
+Meerkat loads the assembly from its plugins folder; every public class in it that implements `IOverlayWidget`
+becomes a widget. The contracts come as the packages `DominiqueBoerner.Meerkat.*` from nuget.org, or from the source tree named by `MeerkatSource`;
 read their types instead of guessing them, and `docs/building-widgets.md` of Meerkat for how they are meant
 to be used. See [README.md](README.md) for building and installing.
 `Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.xml` is what the plugin says about itself and its entry
@@ -12,9 +12,11 @@ see `.github/workflows/release.yml`.
 
 ## Commands
 
-- `dotnet test Meerkat.Plugins.Moonlight.slnx -c Release` runs the tests. They need no display and no
-  Moonlight; the programs and hosts in them are made up, on the loopback address. `XServerTests` also need
-  a virtual X server and `MOONLIGHT_STAND_IN`; see [README.md](README.md). Run them after any change
+- `dotnet test Meerkat.Plugins.Moonlight.slnx -c Release` runs the tests, on Linux and on Windows. They need
+  no display and no Moonlight; the programs and hosts in them are made up, on the loopback address. Where a
+  test starts a program it is `tests/Meerkat.Plugins.Moonlight.TestTool`, never sh or another program of
+  one system. `XServerTests` also need a virtual X server and `MOONLIGHT_STAND_IN`; see
+  [README.md](README.md). Run them after any change
   under `Embedding/`.
 - `dotnet build Meerkat.Plugins.Moonlight/Meerkat.Plugins.Moonlight.csproj -c Release -t:InstallPlugin`
   installs the plugin for the user. Do not run it, and do not end Meerkat, without being asked.
@@ -27,6 +29,9 @@ see `.github/workflows/release.yml`.
 - Never read or log the configuration of Moonlight: it holds the private key of the client.
 - The password of Sunshine's web page is never asked for or stored.
 - Start programs without a shell, and only with host and app names that passed `HostAddress` and `Names`.
+  On Windows that means programs (`.exe`), not scripts: cmd.exe would read the arguments once more.
+- The picture in the tab is Linux and X11 only (`Embedding/XcbWindowServer.cs` returns nothing elsewhere).
+  Where there is no window server the stream has to go on in a window of Moonlight's own, as a setting does.
 - Ending the app on a host keeps its confirmation.
 - Pass only options that `moonlight stream --help` lists.
 - Do not change the id of the widget (`moonlight`) or what its settings mean.

@@ -142,6 +142,78 @@ public class NetworkTests
     }
 
     [Fact]
+    public void Neighbors_AreReadFromTheTableOfWindows()
+    {
+        // GetIpNetTable: the number of entries, then per entry the interface, the length of the hardware
+        // address, its 8 bytes, the IP address in network order and the type (3 dynamic, 4 static).
+        var table = Windows(
+            Row(7, 6, [0xA0, 0xB1, 0xC2, 0xD3, 0xE4, 0xF5], [192, 168, 1, 20], 3),
+            Row(7, 6, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06], [192, 168, 1, 21], 4),
+            Row(7, 6, [0x01, 0x02, 0x03, 0x04, 0x05, 0x07], [192, 168, 1, 22], 2),
+            Row(7, 6, [0x01, 0x02, 0x03, 0x04, 0x05, 0x08], [192, 168, 1, 23], 1),
+            Row(7, 6, [0, 0, 0, 0, 0, 0], [192, 168, 1, 24], 3),
+            Row(7, 0, [0, 0, 0, 0, 0, 0], [192, 168, 1, 25], 3),
+            Row(7, 6, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], [192, 168, 1, 255], 4),
+            Row(7, 6, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], [255, 255, 255, 255], 4),
+            Row(7, 6, [0x01, 0x00, 0x5E, 0x00, 0x00, 0xFB], [224, 0, 0, 251], 4));
+
+        var neighbors = NeighborTable.ParseWindows(table);
+
+        Assert.Equal(
+            [("192.168.1.20", "A0:B1:C2:D3:E4:F5"), ("192.168.1.21", "01:02:03:04:05:06")],
+            neighbors.OrderBy(neighbor => neighbor.Key.ToString(), StringComparer.Ordinal).Select(neighbor => (neighbor.Key.ToString(), neighbor.Value)));
+    }
+
+    [Fact]
+    public void Neighbors_AreNotInventedFromATableThatIsCutOffOrEmpty()
+    {
+        var table = Windows(Row(7, 6, [1, 2, 3, 4, 5, 6], [192, 168, 1, 20], 3));
+
+        // It says 5 entries and has one.
+        BitConverter.GetBytes(5u).CopyTo(table, 0);
+
+        Assert.Single(NeighborTable.ParseWindows(table));
+        Assert.Empty(NeighborTable.ParseWindows([]));
+        Assert.Empty(NeighborTable.ParseWindows([1, 0, 0]));
+        Assert.Empty(NeighborTable.ParseWindows(Windows()));
+    }
+
+    [Fact]
+    public void Neighbors_AreReadFromThisComputer()
+    {
+        // Whatever this computer has talked to lately; nothing may be thrown, and what there is is well formed.
+        var neighbors = new NeighborTable().Read();
+
+        Assert.All(neighbors, neighbor => Assert.Equal(neighbor.Value, NeighborTable.Normalize(neighbor.Value)));
+    }
+
+    [Fact]
+    public void Neighbors_AreReadFromAFileInTheFormatOfTheKernel()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllLines(file,
+            [
+                "IP address       HW type     Flags       HW address            Mask     Device",
+                "192.168.1.20     0x1         0x2         a0:b1:c2:d3:e4:f5     *        eth0",
+            ]);
+
+            Assert.Equal("A0:B1:C2:D3:E4:F5", new NeighborTable(file).Read().Single().Value);
+            Assert.Empty(new NeighborTable(file + ".gone").Read());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static byte[] Windows(params byte[][] rows) => [.. BitConverter.GetBytes((uint)rows.Length), .. rows.SelectMany(row => row)];
+
+    private static byte[] Row(uint index, uint length, byte[] hardware, byte[] address, uint type) =>
+        [.. BitConverter.GetBytes(index), .. BitConverter.GetBytes(length), .. hardware, 0, 0, .. address, .. BitConverter.GetBytes(type)];
+
+    [Fact]
     public void SshConfiguration_NamesTheHost() =>
         Assert.Equal("192.168.1.20", AddressResolver.HostName("user me\nhostname 192.168.1.20\nport 22\n"));
 
