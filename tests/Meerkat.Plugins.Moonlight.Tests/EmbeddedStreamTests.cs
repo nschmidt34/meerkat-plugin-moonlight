@@ -282,11 +282,62 @@ public class EmbeddedStreamTests
         await widget.StopAsync(CancellationToken.None);
     });
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public Task StreamInAWindow_IsAWindowThatCanBeMovedAndNoTabIsChosen(bool? showInTab) => Headless.Run(async () =>
+    {
+        var (setup, widget) = await StartAsync(settings => settings.Defaults = new() { ShowInTab = showInTab, DisplayMode = "fullscreen" });
+        var action = widget.GetMachineActions(new WidgetMachine("tower", "tower", true)).Single(offered => offered.Id == "stream-window");
+        Assert.Null(action.Confirm!(new WidgetMachineChoice("Desktop", "Desktop", null)));
+
+        var result = await action.Run(new WidgetMachineChoice("Desktop", "Desktop", null), CancellationToken.None);
+
+        Assert.Equal(WidgetActionResult.Success("Moonlight is streaming Desktop in a window of its own."), result);
+        var started = setup.Moonlight.Started.Single();
+        Assert.Equal(["stream", Address, "Desktop", "--display-mode", "windowed", "--absolute-mouse"], started.Arguments);
+        Assert.Equal("x11", started.Environment!["SDL_VIDEODRIVER"]);
+        Assert.Null(widget.Controller.Picture);
+        Assert.Empty(setup.Windows!.Holders);
+        Assert.Empty(setup.Overlay.Shown);
+        Assert.NotNull(widget.Controller.Stream);
+        await widget.StopAsync(CancellationToken.None);
+    });
+
+    [Fact]
+    public Task StreamInAWindow_AsksFirstWhereTheAppEndsWithTheStream() => Headless.Run(async () =>
+    {
+        var (_, widget) = await StartAsync(settings => settings.HostStreams[Key] = new() { QuitAfter = true });
+        var action = widget.GetMachineActions(new WidgetMachine("tower", "tower", true)).Single(offered => offered.Id == "stream-window");
+
+        var asked = action.Confirm!(new WidgetMachineChoice("Desktop", "Desktop", null));
+
+        Assert.Equal("Stream Desktop and end it with the stream?", asked!.Question);
+        await widget.StopAsync(CancellationToken.None);
+    });
+
+    [Fact]
+    public Task StreamInAWindow_WithoutAnXServerIsAWindowAndNotTheWholeScreen() => Headless.Run(async () =>
+    {
+        var setup = new Setup(Setup.Machine("tower", Address));
+        setup.Tick("tower");
+        setup.Network.Up(Address, "uid-1", "TOWER");
+        setup.Moonlight.Paired.Add(Address);
+        var widget = await setup.StartAsync();
+        await widget.Controller.CheckPairingAsync(CancellationToken.None);
+
+        Assert.Null(widget.Controller.StartStream(Key, "Desktop", inOwnWindow: true));
+
+        Assert.Equal(["stream", Address, "Desktop", "--display-mode", "windowed"], setup.Moonlight.Started.Single().Arguments);
+        Assert.Null(setup.Moonlight.Started.Single().Environment);
+        await widget.StopAsync(CancellationToken.None);
+    });
+
     [Fact]
     public Task MachineAction_OpensTheTabForAPictureShownThere() => Headless.Run(async () =>
     {
         var (setup, widget) = await StartAsync();
-        var action = widget.GetMachineActions(new WidgetMachine("tower", "tower", true)).Single();
+        var action = widget.GetMachineActions(new WidgetMachine("tower", "tower", true)).Single(offered => offered.Id == "stream");
 
         await action.Run(new WidgetMachineChoice("Desktop", "Desktop", null), CancellationToken.None);
 
