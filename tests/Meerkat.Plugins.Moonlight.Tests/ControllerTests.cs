@@ -172,7 +172,8 @@ public class ControllerTests
     {
         var (setup, widget) = await StartAsync(running: FakeMoonlight.SteamId);
 
-        var action = Assert.Single(Offered(widget));
+        var action = Offered(widget)[0];
+        Assert.Equal(["stream", "stream-window"], Offered(widget).Select(offered => offered.Id));
         Assert.Equal(("stream", "Stream …", false), (action.Id, action.Title, action.ShowOnOfflineCard));
         Assert.Empty(Offered(widget, machine: "other"));
 
@@ -194,7 +195,8 @@ public class ControllerTests
     {
         var (_, widget) = await StartAsync();
 
-        Assert.True(Assert.Single(Offered(widget, isOnline: false)).ShowOnOfflineCard);
+        // One way to stream is enough there.
+        Assert.Equal([true, false], Offered(widget, isOnline: false).Select(offered => offered.ShowOnOfflineCard));
         await widget.StopAsync(CancellationToken.None);
     });
 

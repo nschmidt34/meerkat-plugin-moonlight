@@ -33,6 +33,8 @@ see `.github/workflows/release.yml`.
 - The picture in the tab is Linux and X11 only (`Embedding/XcbWindowServer.cs` returns nothing elsewhere).
   Where there is no window server the stream has to go on in a window of Moonlight's own, as a setting does.
 - Ending the app on a host keeps its confirmation.
+- Other plugins ask for the machine actions by their ids (`stream`, `stream-window`): do not change them or
+  what they do. `stream-window` never takes the picture into the tab and never chooses a tab.
 - Pass only options that `moonlight stream --help` lists.
 - Do not change the id of the widget (`moonlight`) or what its settings mean.
 - The window of a stream held in the panel must be given back before anything around it is destroyed:

@@ -117,13 +117,14 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
 
     /// <summary>Starts a stream.</summary>
     /// <param name="inTab">
-    /// Whether the picture is to be put into the tab. That works with a window of the X server only, and with
-    /// the mouse where it points, as the picture is smaller than the screen of the host.
+    /// Whether the picture is to be put into the tab, or another window. That works with a window of the X server
+    /// only, and with the mouse where it points, as the picture is smaller than the screen of the host.
     /// </param>
-    public IRunningProgram Stream(HostAddress host, string app, StreamSettings settings, bool inTab = false) => Hosts.Names.IsAppName(app)
+    /// <param name="windowed">Whether it is a window and not the whole screen, whatever the settings say.</param>
+    public IRunningProgram Stream(HostAddress host, string app, StreamSettings settings, bool inTab = false, bool windowed = false) => Hosts.Names.IsAppName(app)
         ? inTab
             ? Start(["stream", host.Text, app, .. settings.ForTab().ToArguments(), "--absolute-mouse"], X11Environment)
-            : Start(["stream", host.Text, app, .. settings.ToArguments()])
+            : Start(["stream", host.Text, app, .. (windowed ? settings.ForTab() : settings).ToArguments()])
         : throw new ArgumentException("This is not a name Moonlight can be given.", nameof(app));
 
     /// <summary>Makes SDL and Qt use the X server, also on a Wayland desktop.</summary>

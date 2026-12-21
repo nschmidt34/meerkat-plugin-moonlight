@@ -27,6 +27,11 @@ separately. Product names belong to their owners.
   checked host: in the menu of its card, as "Stream from a server" in the action search, and on the card
   itself while the machine does not answer over SSH but Sunshine does.
   This needs a Meerkat whose Server widget shows it, see [Requirements](#requirements).
+- For such a host it also offers "Stream in a window …", to Meerkat and to other plugins (action
+  `stream-window`): the same choice of apps, but the picture stays out of the tab, whatever the settings say,
+  and no tab is chosen. It is a window rather than the whole screen, so that whoever asked can show it where
+  it likes; the System Landscape plugin lays it over the cinema screen of its map. Where "quit app after" is
+  set for the host, it asks first.
 - A status chip shows while a stream started by the widget runs. There are no alerts: a host that is off
   is nothing to report.
 
@@ -36,7 +41,8 @@ separately. Product names belong to their owners.
 
 - **Stream** starts the chosen app there (a desktop, a game launcher, a program) and gives this computer
   control of it: keys and mouse over the picture go to the host. "Stream …" in the menu of a machine does the
-  same once you chose an app, without a further question.
+  same once you chose an app, without a further question. So does "Stream in a window …", unless the app is
+  set to end with the stream.
 - **Quit** ends the app that runs on the host, whoever is using it; unsaved work there is lost. It asks first.
   With "quit app after" set, the app also ends when the stream ends; **Disconnect** then asks first.
 - **Pair**, once you entered the PIN in Sunshine, lets this computer connect to that host from then on. The
@@ -100,7 +106,7 @@ what `arp -a` shows), with no helper program.
   - `ssh` (OpenSSH client), only to follow aliases of your SSH configuration.
   - A web browser for Sunshine's PIN page.
 - On the hosts: Sunshine. Nothing else has to be installed there, and no service is added anywhere.
-- The Server widget of Meerkat, only for "Stream …" on a machine.
+- The Server widget of Meerkat, only for "Stream …" and "Stream in a window …" on a machine.
 
 ## Build
 

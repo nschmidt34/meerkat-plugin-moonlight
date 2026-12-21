@@ -176,8 +176,15 @@ public sealed class MoonlightController(
         }
     }
 
+    /// <summary>Whether a stream of the host started now would end its app together with itself.</summary>
+    public bool QuitsApp(string hostKey) => EffectiveSettings(hostKey).QuitAfter == true;
+
     /// <summary>Starts a stream with the settings of the host. Null if Moonlight was started, else why not.</summary>
-    public string? StartStream(string hostKey, string app)
+    /// <param name="inOwnWindow">
+    /// Whether the picture stays out of the tab, whatever the settings say. It is a window then, not the whole
+    /// screen, and on an X server one that can be moved into another.
+    /// </param>
+    public string? StartStream(string hostKey, string app, bool inOwnWindow = false)
     {
         if (Stream is { } running)
         {
@@ -199,11 +206,10 @@ public sealed class MoonlightController(
             return "Moonlight cannot be given an app of this name.";
         }
 
-        var current = settings.Current;
-        var effective = current.Defaults.OverriddenBy(current.HostStreams.GetValueOrDefault(hostKey));
+        var effective = EffectiveSettings(hostKey);
 
         // In the tab where that is wanted and Meerkat runs on an X server; else in a window of Moonlight.
-        var windows = effective.ShowInTab != false ? embedding.Windows.Value : null;
+        var windows = !inOwnWindow && effective.ShowInTab != false ? embedding.Windows.Value : null;
         uint holder = 0;
         string? notInTab = null;
         List<uint> before = [];
@@ -224,7 +230,12 @@ public sealed class MoonlightController(
         IRunningProgram program;
         try
         {
-            program = client.Stream(address, app, effective, inTab: windows is not null);
+            program = client.Stream(
+                address,
+                app,
+                effective,
+                inTab: windows is not null || (inOwnWindow && embedding.Windows.Value is not null),
+                windowed: inOwnWindow);
         }
         catch (Exception exception) when (exception is Win32Exception or IOException)
         {
@@ -250,6 +261,12 @@ public sealed class MoonlightController(
         OnChanged();
         _ = FollowStreamAsync(program, Stream);
         return null;
+    }
+
+    private StreamSettings EffectiveSettings(string hostKey)
+    {
+        var current = settings.Current;
+        return current.Defaults.OverriddenBy(current.HostStreams.GetValueOrDefault(hostKey));
     }
 
     /// <summary>Looks after the picture; to be called several times a second while there is one.</summary>

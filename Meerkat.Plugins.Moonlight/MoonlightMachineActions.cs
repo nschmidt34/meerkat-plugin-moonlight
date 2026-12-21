@@ -4,10 +4,16 @@ using Meerkat.Plugins.Moonlight.Hosts;
 
 namespace Meerkat.Plugins.Moonlight;
 
-/// <summary>"Stream …" for a machine that is a host, shown by widgets that show machines.</summary>
+/// <summary>
+/// "Stream …" for a machine that is a host, shown by widgets that show machines, and "Stream in a window …" for
+/// whoever shows the picture itself or wants it beside Meerkat.
+/// </summary>
 public static class MoonlightMachineActions
 {
     public const string StreamId = "stream";
+
+    /// <summary>Other plugins ask for it by this id: the picture is in a window of its own, and no tab is chosen.</summary>
+    public const string StreamWindowId = "stream-window";
 
     public static IReadOnlyList<WidgetMachineAction> For(WidgetMachine machine, HostMonitor monitor, MoonlightController controller, IOverlayCommands commands)
     {
@@ -19,6 +25,12 @@ public static class MoonlightMachineActions
         }
 
         var key = host.Key;
+        var chooser = new WidgetMachineChooser
+        {
+            LoadingText = "Loading the apps …",
+            ChooseText = "Stream",
+            Load = cancellationToken => ChoicesAsync(key, monitor, controller, cancellationToken),
+        };
         return
         [
             new WidgetMachineAction
@@ -30,16 +42,41 @@ public static class MoonlightMachineActions
                 // The machine does not answer the one who asks, yet it is a host right now, as after another
                 // system was started on it: then streaming is what its card can still offer.
                 ShowOnOfflineCard = !machine.IsOnline,
-                Chooser = new WidgetMachineChooser
-                {
-                    LoadingText = "Loading the apps …",
-                    ChooseText = "Stream",
-                    Load = cancellationToken => ChoicesAsync(key, monitor, controller, cancellationToken),
-                },
-                RunningText = choice => $"Starting Moonlight for {choice?.Title} …",
+                Chooser = chooser,
+                RunningText = RunningText,
                 Run = (choice, _) => Task.FromResult(Start(key, choice, controller, commands)),
             },
+            new WidgetMachineAction
+            {
+                Id = StreamWindowId,
+                Title = "Stream in a window …",
+                Chooser = chooser,
+
+                // Whoever shows the window may have no Disconnect that could ask first.
+                Confirm = choice => controller.QuitsApp(key)
+                    ? new WidgetActionConfirmation(
+                        $"Stream {choice?.Title} and end it with the stream?",
+                        "\"Quit app after\" is set for this host: the app ends there when the stream does.",
+                        "Stream")
+                    : null,
+                RunningText = RunningText,
+                Run = (choice, _) => Task.FromResult(StartInWindow(key, choice, controller)),
+            },
         ];
+    }
+
+    private static string RunningText(WidgetMachineChoice? choice) => $"Starting Moonlight for {choice?.Title} …";
+
+    private static WidgetActionResult StartInWindow(string key, WidgetMachineChoice? choice, MoonlightController controller)
+    {
+        if (choice is null)
+        {
+            return WidgetActionResult.Failure("No app was chosen.");
+        }
+
+        return controller.StartStream(key, choice.Id, inOwnWindow: true) is { } problem
+            ? WidgetActionResult.Failure(problem)
+            : WidgetActionResult.Success($"Moonlight is streaming {choice.Title} in a window of its own.");
     }
 
     private static WidgetActionResult Start(string key, WidgetMachineChoice? choice, MoonlightController controller, IOverlayCommands commands)
