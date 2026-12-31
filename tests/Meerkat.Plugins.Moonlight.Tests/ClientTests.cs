@@ -118,6 +118,14 @@ public class ClientTests
     [InlineData(255, "Computer tower has not been paired. Please open Moonlight to pair before retrieving games list.", AppListOutcome.NotPaired)]
     [InlineData(255, "Failed to connect to tower", AppListOutcome.Unreachable)]
     [InlineData(1, "Host unreachable", AppListOutcome.Failed)]
+    // As Moonlight's translations say it (qml_de.ts, qml_fr.ts); -1 is what Windows keeps of the exit code.
+    [InlineData(-1, "Gerät tower wurde noch nicht gekoppelt. Bitte öffnen Sie Moonlight zum Koppeln, bevor die Anwendungsliste abgerufen werden kann.", AppListOutcome.NotPaired)]
+    [InlineData(255, "L'ordinateur tower n'a pas été couplé. Veuillez ouvrir Moonlight pour coupler avant de récupérer la liste des jeux.", AppListOutcome.NotPaired)]
+    [InlineData(-1, "00:00:00 - Qt Critical: something\r\nGerät tower wurde noch nicht gekoppelt.", AppListOutcome.NotPaired)]
+    [InlineData(-1, "Failed to connect to tower", AppListOutcome.Unreachable)]
+    [InlineData(-1, "00:00:00 - SDL Error (0): SDL_InitSubSystem(SDL_INIT_TIMER) failed: none", AppListOutcome.Failed)]
+    [InlineData(-1, "", AppListOutcome.Failed)]
+    [InlineData(1, "Something of the host went wrong", AppListOutcome.Failed)]
     public async Task List_TellsWhyItCouldNot(int code, string said, AppListOutcome outcome)
     {
         var client = new MoonlightClient(new Answering(new ProgramResult(code, string.Empty, said + "\n")), () => "/usr/bin/moonlight");

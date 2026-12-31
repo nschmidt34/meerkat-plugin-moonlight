@@ -42,6 +42,15 @@ switch (args)
         }
 
         return 0;
+    case ["list", "german", ..]:
+        // A Moonlight set to German, about a host it is not paired with.
+        var spoken = OperatingSystem.IsWindows() ? CodePagesEncodingProvider.Instance.GetEncoding(0) ?? Encoding.UTF8 : Encoding.UTF8;
+        using (var said = Console.OpenStandardError())
+        {
+            said.Write(spoken.GetBytes("Gerät german wurde noch nicht gekoppelt. Bitte öffnen Sie Moonlight zum Koppeln, bevor die Anwendungsliste abgerufen werden kann.\n"));
+        }
+
+        return -1;
     case ["list", "latin", ..]:
         // "Gerät Öffnen" in windows-1252, byte for byte.
         using (var said = Console.OpenStandardError())

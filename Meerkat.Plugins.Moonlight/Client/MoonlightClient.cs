@@ -87,14 +87,15 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
             return new AppList(AppListOutcome.Listed, ParseApps(result.Output));
         }
 
-        if (result.Error.Contains("has not been paired", StringComparison.Ordinal))
-        {
-            return AppList.Because(AppListOutcome.NotPaired, "This computer is not paired with the host.");
-        }
-
+        // Not translated by Moonlight, unlike what it says about a host it is not paired with.
         if (result.Error.Contains("Failed to connect", StringComparison.Ordinal))
         {
             return AppList.Because(AppListOutcome.Unreachable, "Moonlight could not connect to the host.");
+        }
+
+        if (result.Error.Contains("has not been paired", StringComparison.Ordinal) || EndedAsUnpaired(result))
+        {
+            return AppList.Because(AppListOutcome.NotPaired, "This computer is not paired with the host.");
         }
 
         var said = result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
@@ -102,6 +103,13 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
             AppListOutcome.Failed,
             said is null ? $"Moonlight ended with code {result.ExitCode}." : $"Moonlight said: {Names.Shown(said, 200)}");
     }
+
+    // Moonlight says that it is not paired in the language it is set to. But by its sources (4.3 to 6.2) <c>list</c> ends
+    // with -1, of which Linux keeps 255, after saying something of its own only for that and for a host it cannot connect
+    // to. What it logs, such as a part of it that does not start, begins with the time.
+    private static bool EndedAsUnpaired(ProgramResult result) =>
+        result.ExitCode is -1 or 255
+        && result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(line => !LogLine().IsMatch(line));
 
     /// <summary>Reads what <c>list --csv</c> prints: a header and one line per app, its name in quotes.</summary>
     public static IReadOnlyList<StreamApp> ParseApps(string output) =>
@@ -150,6 +158,9 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
     // The name is not escaped, so it is everything up to the last place where the other columns can begin.
     [GeneratedRegex("""^"(?<name>.*)",(?<id>[0-9]+),(?:true|false),(?:true|false),(?<hidden>true|false),(?:true|false),".*"$""")]
     private static partial Regex AppLine();
+
+    [GeneratedRegex("^[0-9]{2}:[0-9]{2}:[0-9]{2} - ")]
+    private static partial Regex LogLine();
 
     [DllImport("kernel32")]
     private static extern uint GetACP();

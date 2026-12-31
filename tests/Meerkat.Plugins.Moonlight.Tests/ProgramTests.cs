@@ -54,6 +54,14 @@ public sealed class ProgramTests : IDisposable
     }
 
     [Fact]
+    public async Task List_KnowsAHostItIsNotPairedWithInAnotherLanguage()
+    {
+        var apps = await Client.ListAsync(HostAddress.TryParse("german")!, CancellationToken.None);
+
+        Assert.Equal(AppListOutcome.NotPaired, apps.Outcome);
+    }
+
+    [Fact]
     public async Task Run_ReadsWhatIsSaidInTheCodePageItIsGiven()
     {
         var latin = CodePagesEncodingProvider.Instance.GetEncoding(1252);
