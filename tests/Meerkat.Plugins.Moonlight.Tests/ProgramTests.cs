@@ -1,3 +1,4 @@
+using System.Text;
 using Meerkat.Plugins.Moonlight.Client;
 using Meerkat.Plugins.Moonlight.Hosts;
 
@@ -42,6 +43,24 @@ public sealed class ProgramTests : IDisposable
         Assert.Equal("Desktop", paired.Apps.Single().Name);
         Assert.Equal(AppListOutcome.NotPaired, other.Outcome);
         Assert.Equal(["list", "paired", "--csv", "list", "other", "--csv"], Arguments);
+    }
+
+    [Fact]
+    public async Task List_ReadsNamesWithUmlautsAsMoonlightWritesThem()
+    {
+        var listed = await Client.ListAsync(HostAddress.TryParse("umlaut")!, CancellationToken.None);
+
+        Assert.Equal("Büro für Ödön", listed.Apps.Single().Name);
+    }
+
+    [Fact]
+    public async Task Run_ReadsWhatIsSaidInTheCodePageItIsGiven()
+    {
+        var latin = CodePagesEncodingProvider.Instance.GetEncoding(1252);
+
+        var result = await new ProgramRunner().RunAsync(_program, ["list", "latin"], TimeSpan.FromSeconds(30), CancellationToken.None, encoding: latin);
+
+        Assert.Equal("Gerät Öffnen\n", result.Error);
     }
 
     [Fact]

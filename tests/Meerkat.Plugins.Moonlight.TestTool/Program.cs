@@ -33,6 +33,23 @@ switch (args)
         Console.Out.Write("Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL\n");
         Console.Out.Write("\"Desktop\",1,false,false,false,false,\"file:/a.png\"\n");
         return 0;
+    case ["list", "umlaut", ..]:
+        // As Moonlight writes it: Qt's local 8 bit, on Windows the ANSI code page of the system, not UTF-8.
+        var local = OperatingSystem.IsWindows() ? CodePagesEncodingProvider.Instance.GetEncoding(0) ?? Encoding.UTF8 : Encoding.UTF8;
+        using (var printed = Console.OpenStandardOutput())
+        {
+            printed.Write(local.GetBytes("Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL\n\"Büro für Ödön\",1,false,false,false,false,\"file:/a.png\"\n"));
+        }
+
+        return 0;
+    case ["list", "latin", ..]:
+        // "Gerät Öffnen" in windows-1252, byte for byte.
+        using (var said = Console.OpenStandardError())
+        {
+            said.Write([0x47, 0x65, 0x72, 0xE4, 0x74, 0x20, 0xD6, 0x66, 0x66, 0x6E, 0x65, 0x6E, 0x0A]);
+        }
+
+        return 1;
     case ["list", "slow", ..] or ["pair", ..]:
         Thread.Sleep(TimeSpan.FromSeconds(30));
         return 0;

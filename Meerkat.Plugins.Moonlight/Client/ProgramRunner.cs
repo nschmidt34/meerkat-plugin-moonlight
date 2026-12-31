@@ -38,7 +38,8 @@ public interface IProgramRunner
     /// <c>list</c>): once it has said something and then said nothing for this long, it is killed and the result
     /// says <c>TimedOut</c>, with its output.
     /// </param>
-    Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null);
+    /// <param name="encoding">What the program writes in; null for UTF-8.</param>
+    Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null, Encoding? encoding = null);
 
     /// <summary>Starts a program with a window of its own, which goes on when Meerkat quits.</summary>
     /// <param name="program">The program to start.</param>
@@ -52,14 +53,14 @@ public sealed class ProgramRunner : IProgramRunner
 {
     private const int MaxOutput = 256 * 1024;
 
-    public async Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null)
+    public async Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null, Encoding? encoding = null)
     {
         var start = StartInfo(program, arguments);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.RedirectStandardInput = true;
-        start.StandardOutputEncoding = Encoding.UTF8;
-        start.StandardErrorEncoding = Encoding.UTF8;
+        start.StandardOutputEncoding = encoding ?? Encoding.UTF8;
+        start.StandardErrorEncoding = encoding ?? Encoding.UTF8;
 
         using var process = new Process { StartInfo = start };
         process.Start();

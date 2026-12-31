@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Meerkat.Plugins.Moonlight.Hosts;
 
@@ -43,6 +45,12 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
     // silence after the list is taken as its end.
     private static readonly TimeSpan ListQuiet = TimeSpan.FromSeconds(4);
 
+    // What Moonlight prints is Qt's "local 8 bit" text: UTF-8 on Linux, on Windows the ANSI code page of the system
+    // (windows-1252 for German), also into a pipe. The provider knows no 65001, where the system is set to UTF-8.
+    private static readonly Encoding Printed = OperatingSystem.IsWindows()
+        ? CodePagesEncodingProvider.Instance.GetEncoding((int)GetACP()) ?? Encoding.UTF8
+        : Encoding.UTF8;
+
     public bool IsAvailable => program() is not null;
 
     public static string NewPin() => RandomNumberGenerator.GetInt32(10_000).ToString("D4", CultureInfo.InvariantCulture);
@@ -57,7 +65,7 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
         ProgramResult result;
         try
         {
-            result = await runner.RunAsync(moonlight, ["list", host.Text, "--csv"], ListTimeout, cancellationToken, ListQuiet);
+            result = await runner.RunAsync(moonlight, ["list", host.Text, "--csv"], ListTimeout, cancellationToken, ListQuiet, Printed);
         }
         catch (Exception exception) when (exception is Win32Exception or IOException)
         {
@@ -142,4 +150,7 @@ public sealed partial class MoonlightClient(IProgramRunner runner, Func<string?>
     // The name is not escaped, so it is everything up to the last place where the other columns can begin.
     [GeneratedRegex("""^"(?<name>.*)",(?<id>[0-9]+),(?:true|false),(?:true|false),(?<hidden>true|false),(?:true|false),".*"$""")]
     private static partial Regex AppLine();
+
+    [DllImport("kernel32")]
+    private static extern uint GetACP();
 }

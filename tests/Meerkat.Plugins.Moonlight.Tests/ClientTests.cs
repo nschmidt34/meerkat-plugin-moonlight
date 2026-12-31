@@ -178,7 +178,7 @@ public class ClientTests
 
     private sealed class Answering(ProgramResult result) : IProgramRunner
     {
-        public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null) =>
+        public Task<ProgramResult> RunAsync(string program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, TimeSpan? quietAfterOutput = null, System.Text.Encoding? encoding = null) =>
             Task.FromResult(result);
 
         public IRunningProgram Start(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string?>? environment = null) => throw new NotSupportedException();
