@@ -9,7 +9,9 @@ using Meerkat.Ssh;
 
 namespace Meerkat.Plugins.Moonlight.Settings;
 
+#pragma warning disable CS0618 // Meerkat still shows such a page; moving to IOverlayWidget.Settings is open.
 public sealed class MoonlightSettingsPage : IWidgetSettingsPage
+#pragma warning restore CS0618
 {
     private readonly MoonlightSettingsSource _source;
     private readonly MachineRegistry _machines;

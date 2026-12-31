@@ -100,7 +100,9 @@ public sealed class MoonlightWidget : IOverlayWidget
 
     public Control HeaderView => _headerView ??= new MoonlightHeaderView { DataContext = _viewModel };
 
+#pragma warning disable CS0618 // Meerkat still shows such a page; moving to IOverlayWidget.Settings is open.
     public IWidgetSettingsPage SettingsPage => _settingsPage;
+#pragma warning restore CS0618
 
     /// <summary>Only a running stream is worth a place in the status bar; hosts that are off are nothing to report.</summary>
     public WidgetStatus? Status => _viewModel.Status;
